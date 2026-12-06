@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Icon from "../components/Icon";
 import { profile } from "../data/profile";
+import { motionReduced, onMotionChange, setMotionReduced } from "../motion";
 import styles from "./SiteHeader.module.scss";
 
 const LINKS = [
@@ -13,6 +14,9 @@ const LINKS = [
 
 export default function SiteHeader({ active }) {
   const [open, setOpen] = useState(false);
+  const [reduced, setReduced] = useState(motionReduced);
+
+  useEffect(() => onMotionChange(setReduced), []);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -38,6 +42,17 @@ export default function SiteHeader({ active }) {
           ))}
         </ul>
       </nav>
+      <button
+        type="button"
+        className={styles.motionToggle}
+        aria-pressed={!reduced}
+        title={reduced ? "Turn animations on" : "Turn animations off"}
+        onClick={() => setMotionReduced(!reduced)}
+      >
+        <Icon name="motion" size={18} />
+        <span className={styles.motionLabel}>Motion</span>
+        <span className="sr-only">{reduced ? "off" : "on"}</span>
+      </button>
       <a className={`btn btn--primary ${styles.resume}`} href={profile.resumeUrl} target="_blank" rel="noreferrer">
         <Icon name="download" size={18} />
         Résumé

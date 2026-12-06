@@ -96,11 +96,8 @@ svg {
   border: 0;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
+// Motion switch (src/motion.js): OS reduced-motion by default, header toggle overrides.
+html[data-motion="reduced"] {
   *,
   *::before,
   *::after {

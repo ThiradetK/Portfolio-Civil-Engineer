@@ -141,7 +141,8 @@
     padding: var(--space-2) var(--space-3);
     color: var(--color-heading);
     font-weight: 500;
-    transition: opacity 300ms var(--ease-out);
+    // Remounted per sheet (keyed), so each section change slides the new title in.
+    animation: sheet-in 600ms var(--ease-out) both;
   }
 
   @media (max-width: 1023px) {
@@ -154,4 +155,11 @@
   left: var(--space-5);
   bottom: var(--space-2);
   color: var(--color-accent-text);
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }

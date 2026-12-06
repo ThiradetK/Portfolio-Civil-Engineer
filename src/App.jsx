@@ -2,6 +2,9 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { SHEETS } from "./data/sheets";
 import { pickActiveSection } from "./scene/activeSection";
 import { scrollBlend } from "./scene/scrollBlend";
+import Lenis from "lenis";
+import "lenis/dist/lenis.css";
+import { motionReduced as reducedMotion, onMotionChange } from "./motion";
 import { easeInOutCubic } from "./scene/easing";
 import { viewForSection } from "./scene/sectionViews";
 import Contact from "./sections/Contact";
@@ -18,7 +21,6 @@ import "./styles/global.scss";
 const BuildingViewer = lazy(() => import("./components/BuildingViewer"));
 
 const FLY_IN_MS = 2600;
-const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const readRects = () => [...document.querySelectorAll(".site-main > section[id]")].map((el) => {
   const { top, bottom } = el.getBoundingClientRect();
@@ -89,13 +91,22 @@ export default function App() {
     };
   }, [showSection]);
 
-  // In-page links (nav, back to top) glide over 1–2 s instead of the browser's short smooth scroll.
+  // Smooth page scrolling: wheel steps become one glide, and the camera (which follows scroll) rides
+  // along. In-page links (nav, back to top) glide over 1–2 s by distance. Off when motion is reduced.
   useEffect(() => {
-    let frame = 0;
-    const stop = () => {
-      cancelAnimationFrame(frame);
-      frame = 0;
+    let lenis = null;
+    const start = () => {
+      // Our Motion switch decides; Lenis would otherwise jump instantly whenever the OS asks for less motion.
+      lenis ??= new Lenis({ autoRaf: true, lerp: 0.085, wheelMultiplier: 0.9, respectReducedMotion: false });
     };
+    const stop = () => {
+      lenis?.destroy();
+      lenis = null;
+    };
+    const sync = (reduced) => (reduced ? stop() : start());
+    sync(reducedMotion());
+    const unsubscribe = onMotionChange(sync);
+
     const onClick = (event) => {
       const link = event.target.closest?.('a[href^="#"]');
       if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey) return;
@@ -103,35 +114,25 @@ export default function App() {
       if (!target) return;
       event.preventDefault();
       history.pushState(null, "", link.hash);
-      const scrollMargin = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
-      const from = window.scrollY;
-      const to = Math.min(target.getBoundingClientRect().top + from - scrollMargin, document.documentElement.scrollHeight - window.innerHeight);
-      // Short hops take 1 s, a trip across several screens takes up to 2 s.
-      const duration = reducedMotion() ? 0 : 1000 + Math.min(Math.abs(to - from) / (window.innerHeight * 4), 1) * 1000;
-      const start = performance.now();
-      stop();
-      const step = (now) => {
-        const t = duration ? Math.min((now - start) / duration, 1) : 1;
-        window.scrollTo({ top: from + (to - from) * easeInOutCubic(t), behavior: "instant" });
-        if (t < 1) frame = requestAnimationFrame(step);
-        else {
-          frame = 0;
-          target.setAttribute("tabindex", "-1");
-          target.focus({ preventScroll: true });
-        }
+      const offset = -(parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0);
+      const focusTarget = () => {
+        target.setAttribute("tabindex", "-1");
+        target.focus({ preventScroll: true });
       };
-      frame = requestAnimationFrame(step);
+      if (!lenis) {
+        window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY + offset, behavior: "instant" });
+        return focusTarget();
+      }
+      const distance = Math.abs(target.getBoundingClientRect().top + offset);
+      const duration = 1 + Math.min(distance / (window.innerHeight * 4), 1); // seconds
+      // Lenis already subtracts scroll-padding-top, so no offset here.
+      lenis.scrollTo(target, { duration, easing: easeInOutCubic, onComplete: focusTarget });
     };
-    // The visitor grabbing the wheel or touching the screen takes over from the animation.
-    const interrupt = () => frame && stop();
     document.addEventListener("click", onClick);
-    window.addEventListener("wheel", interrupt, { passive: true });
-    window.addEventListener("touchstart", interrupt, { passive: true });
     return () => {
+      unsubscribe();
       stop();
       document.removeEventListener("click", onClick);
-      window.removeEventListener("wheel", interrupt);
-      window.removeEventListener("touchstart", interrupt);
     };
   }, []);
 

@@ -6,6 +6,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { createTween } from "../scene/cameraTween.js";
 import { easeInOutCubic } from "../scene/easing.js";
 import { ORBIT_VIEWS, blendOrbit, orbitParamsOf, orbitPose } from "../scene/orbitViews.js";
+import { motionReduced as reducedMotion } from "../motion.js";
 import styles from "./BuildingViewer.module.scss";
 
 const MODEL_URL = "/models/building.glb";
@@ -18,9 +19,8 @@ const DESKTOP_MIN = 1024;
 const BASE_FOV = 35;
 const FIT_ASPECT = 1.15; // keep the horizontal field at least as wide as at this aspect
 const STAGE = 0.55; // desktop: the building is centred and sized to about the middle 55% of the screen width
-const FOLLOW_TAU = 0.22; // seconds; scroll-follow damping time constant (higher = silkier, laggier)
+const FOLLOW_TAU = 0.16; // seconds; scroll-follow damping time constant (higher = silkier, laggier)
 
-const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Fixed full-screen model behind the page. Draws a frame only while something moves.
 export default function BuildingViewer({ ref, onReady, sheet }) {

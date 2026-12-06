@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { SHEETS } from "./data/sheets";
 import { pickActiveSection } from "./scene/activeSection";
 import { scrollBlend } from "./scene/scrollBlend";
+import { easeInOutCubic } from "./scene/easing";
 import { viewForSection } from "./scene/sectionViews";
 import Contact from "./sections/Contact";
 import Experience from "./sections/Experience";
@@ -47,7 +48,7 @@ export default function App() {
     if (!viewer || !id) return;
     const { view, cutaway } = viewForSection(id);
     viewer.setCutaway(cutaway);
-    viewer.setInteractive(id === "showcase");
+    viewer.setInteractive(true); // drag to orbit anywhere; the next scroll glides the camera back
     if (id === "showcase") viewer.goToView(view);
   }, []);
 
@@ -87,6 +88,52 @@ export default function App() {
       window.removeEventListener("resize", schedule);
     };
   }, [showSection]);
+
+  // In-page links (nav, back to top) glide over 1–2 s instead of the browser's short smooth scroll.
+  useEffect(() => {
+    let frame = 0;
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    };
+    const onClick = (event) => {
+      const link = event.target.closest?.('a[href^="#"]');
+      if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey) return;
+      const target = document.getElementById(link.hash.slice(1));
+      if (!target) return;
+      event.preventDefault();
+      history.pushState(null, "", link.hash);
+      const scrollMargin = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+      const from = window.scrollY;
+      const to = Math.min(target.getBoundingClientRect().top + from - scrollMargin, document.documentElement.scrollHeight - window.innerHeight);
+      // Short hops take 1 s, a trip across several screens takes up to 2 s.
+      const duration = reducedMotion() ? 0 : 1000 + Math.min(Math.abs(to - from) / (window.innerHeight * 4), 1) * 1000;
+      const start = performance.now();
+      stop();
+      const step = (now) => {
+        const t = duration ? Math.min((now - start) / duration, 1) : 1;
+        window.scrollTo({ top: from + (to - from) * easeInOutCubic(t), behavior: "instant" });
+        if (t < 1) frame = requestAnimationFrame(step);
+        else {
+          frame = 0;
+          target.setAttribute("tabindex", "-1");
+          target.focus({ preventScroll: true });
+        }
+      };
+      frame = requestAnimationFrame(step);
+    };
+    // The visitor grabbing the wheel or touching the screen takes over from the animation.
+    const interrupt = () => frame && stop();
+    document.addEventListener("click", onClick);
+    window.addEventListener("wheel", interrupt, { passive: true });
+    window.addEventListener("touchstart", interrupt, { passive: true });
+    return () => {
+      stop();
+      document.removeEventListener("click", onClick);
+      window.removeEventListener("wheel", interrupt);
+      window.removeEventListener("touchstart", interrupt);
+    };
+  }, []);
 
   // Cards rise in as they enter the viewport (fade only under reduced motion, see _motion.scss).
   // Content stays visible if JS or IntersectionObserver is missing.

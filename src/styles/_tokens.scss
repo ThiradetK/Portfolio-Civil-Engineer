@@ -13,7 +13,7 @@
   --color-on-accent: #0a0b0d;
   --color-card: #121418;
   --color-muted: #1b1e23;
-  --color-muted-foreground: #969ca5;
+  --color-muted-foreground: #a4aab2; // ≥4.5:1 on the glass panel even with the white model behind it
   --color-border: rgb(255 255 255 / 0.08);
   --color-rule: rgb(227 168 87 / 0.35); // gold hairline
   --color-grid: rgb(255 255 255 / 0.03);
@@ -59,6 +59,6 @@
   --z-menu: 60;
 
   --header-height: 64px;
-  --content-width: 600px;
-  --model-width: 40%; // desktop: the model's stage on the right; content gets the other 60%
+  --content-width: 90vw;
+  --measure: 75ch; // max line length for text inside wide panels
 }

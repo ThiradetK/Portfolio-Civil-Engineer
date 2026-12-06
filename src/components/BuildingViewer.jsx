@@ -18,7 +18,7 @@ const DESKTOP_MIN = 1024;
 const BASE_FOV = 35;
 const FIT_ASPECT = 1.15; // keep the horizontal field at least as wide as at this aspect
 const STAGE = 0.55; // desktop: the building is centred and sized to about the middle 55% of the screen width
-const FOLLOW_TAU = 0.14; // seconds; scroll-follow damping time constant
+const FOLLOW_TAU = 0.22; // seconds; scroll-follow damping time constant (higher = silkier, laggier)
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -421,7 +421,7 @@ export default function BuildingViewer({ ref, onReady, sheet }) {
             <strong key={sheet.number}>{sheet.title}</strong>
           </div>
         )}
-        {interactive && <span className={styles.hint}>Drag to orbit · arrow keys rotate</span>}
+        {interactive && <span className={styles.hint}>Drag to orbit · scroll to return</span>}
       </div>
     </div>
   );

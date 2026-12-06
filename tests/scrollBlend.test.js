@@ -14,10 +14,11 @@ test("halfway between two centres blends a→b exactly half", () => {
   assert.deepEqual(scrollBlend(rects(600), 800), { from: "a", to: "b", t: 0.5 });
 });
 
-test("plateau: just past a centre the camera has not started moving", () => {
-  const { from, t } = scrollBlend(rects(200), 800); // a centre 300, middle 400: 10% toward b
+test("every bit of scroll turns the camera: 10% of the way gives t = 0.1", () => {
+  const { from, to, t } = scrollBlend(rects(200), 800); // a centre 300, middle 400: 10% toward b
   assert.equal(from, "a");
-  assert.equal(t, 0);
+  assert.equal(to, "b");
+  assert.ok(Math.abs(t - 0.1) < 1e-9, `t=${t}`);
 });
 
 test("holds the last section's view after its centre", () => {

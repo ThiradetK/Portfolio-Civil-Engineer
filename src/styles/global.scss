@@ -8,7 +8,7 @@
 }
 
 html {
-  scroll-behavior: smooth;
+  // In-page links are animated in App (1–2 s); native smooth scrolling would fight that.
   scroll-padding-top: calc(var(--header-height) + var(--space-4));
 
   -webkit-text-size-adjust: 100%;
@@ -111,23 +111,19 @@ svg {
 }
 
 // ---- Shared layout: sections sit over the fixed 3D canvas ----
-// One stage: the model fills the screen behind; content takes the left 60% on desktop, and the
-// building is framed into the right 40% (BuildingViewer), so clicks there reach the model.
+// One stage: the model fills the screen behind the content. Only the panels take clicks;
+// everywhere else (gaps between panels, the side margins) a drag orbits the model.
 .site-main {
   position: relative;
   z-index: var(--z-content);
+  pointer-events: none;
 
-  @media (min-width: 1024px) {
-    width: calc(100% - var(--model-width));
+  > section {
+    pointer-events: none;
   }
 
-  // Mobile: main spans the model; only its sections take clicks (Showcase opens a drag gap).
-  @media (max-width: 1023px) {
-    pointer-events: none;
-
-    > section {
-      pointer-events: auto;
-    }
+  > section > * {
+    pointer-events: auto;
   }
 }
 
@@ -141,7 +137,8 @@ svg {
 
 
   @media (min-width: 1024px) {
-    padding-inline: clamp(var(--space-6), 5vw, var(--space-9));
+    align-items: center;
+    padding-inline: 5vw;
   }
 
   // Mobile: each section opens on the model, then its panel scrolls up over it.
@@ -195,6 +192,10 @@ svg {
   @media (min-width: 1024px) {
     padding: var(--space-6) var(--space-7);
   }
+}
+
+.card :is(p, li, dd, dt) {
+  max-width: var(--measure);
 }
 
 .eyebrow {

@@ -48,7 +48,7 @@ export default function Showcase({ viewer, active }) {
   };
 
   return (
-    <section className={`section ${styles.section}`} id="showcase" aria-labelledby="showcase-title">
+    <section className="section" id="showcase" aria-labelledby="showcase-title">
       <div className="card">
         <p className="eyebrow">04 · BIM model</p>
         <h2 id="showcase-title" className="section-title">Explore the model.</h2>

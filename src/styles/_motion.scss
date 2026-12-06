@@ -1,5 +1,4 @@
-// Page motion. Everything is transform/opacity only (compositor-friendly), and the
-// reduced-motion rule in global.scss collapses every duration to ~0.
+// Page motion. Transform/opacity/clip-path only (compositor-friendly). Always on.
 
 $ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 
@@ -30,7 +29,7 @@ $ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 // ---- Hero: plays on first paint, no JS needed, so the name and résumé button never wait ----
-html[data-motion="full"] #top h1 {
+#top h1 {
   animation: title-wipe 1000ms var(--ease-out) 260ms both !important;
 }
 
@@ -194,15 +193,4 @@ details > div,
 details > ul,
 details > h4 {
   animation: rise-in 400ms var(--ease-out) both;
-}
-
-// Reduced motion: no movement, but cards still fade in so the page doesn't feel dead.
-// Higher specificity than the global `*` duration kill, so these durations survive it.
-html[data-motion="reduced"] {
-  .reveal,
-  .reveal.card > * {
-    transform: none;
-    transition-property: opacity !important;
-    transition-duration: 500ms !important;
-  }
 }

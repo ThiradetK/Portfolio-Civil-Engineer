@@ -4,7 +4,6 @@ import { pickActiveSection } from "./scene/activeSection";
 import { scrollBlend } from "./scene/scrollBlend";
 import Lenis from "lenis";
 import "lenis/dist/lenis.css";
-import { motionReduced as reducedMotion, onMotionChange } from "./motion";
 import { easeInOutCubic } from "./scene/easing";
 import { viewForSection } from "./scene/sectionViews";
 import Contact from "./sections/Contact";
@@ -68,7 +67,7 @@ export default function App() {
     spinModel(viewer, activeRef.current === "showcase");
     if (activeRef.current === "showcase") return;
     const blend = scrubCamera(viewer);
-    if (reducedMotion() || !blend) return;
+    if (!blend) return;
     viewer.goToView("Intro", { instant: true });
     viewer.goToView(viewForSection(blend.t < 0.5 ? blend.from : blend.to).view, { duration: FLY_IN_MS });
   }, [showSection]);
@@ -102,18 +101,8 @@ export default function App() {
   // Smooth page scrolling: wheel steps become one glide, and the camera (which follows scroll) rides
   // along. In-page links (nav, back to top) glide over 1–2 s by distance. Off when motion is reduced.
   useEffect(() => {
-    let lenis = null;
-    const start = () => {
-      // Our Motion switch decides; Lenis would otherwise jump instantly whenever the OS asks for less motion.
-      lenis ??= new Lenis({ autoRaf: true, lerp: 0.085, wheelMultiplier: 0.9, respectReducedMotion: false });
-    };
-    const stop = () => {
-      lenis?.destroy();
-      lenis = null;
-    };
-    const sync = (reduced) => (reduced ? stop() : start());
-    sync(reducedMotion());
-    const unsubscribe = onMotionChange(sync);
+    // Motion is always on: Lenis would otherwise jump instantly whenever the OS asks for less motion.
+    const lenis = new Lenis({ autoRaf: true, lerp: 0.085, wheelMultiplier: 0.9, respectReducedMotion: false });
 
     const onClick = (event) => {
       const link = event.target.closest?.('a[href^="#"]');
@@ -127,10 +116,6 @@ export default function App() {
         target.setAttribute("tabindex", "-1");
         target.focus({ preventScroll: true });
       };
-      if (!lenis) {
-        window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY + offset, behavior: "instant" });
-        return focusTarget();
-      }
       const distance = Math.abs(target.getBoundingClientRect().top + offset);
       const duration = 1 + Math.min(distance / (window.innerHeight * 4), 1); // seconds
       // Lenis already subtracts scroll-padding-top, so no offset here.
@@ -138,8 +123,7 @@ export default function App() {
     };
     document.addEventListener("click", onClick);
     return () => {
-      unsubscribe();
-      stop();
+      lenis.destroy();
       document.removeEventListener("click", onClick);
     };
   }, []);

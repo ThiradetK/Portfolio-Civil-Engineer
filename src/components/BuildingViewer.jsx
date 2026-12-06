@@ -7,7 +7,6 @@ import { createTween } from "../scene/cameraTween.js";
 import { easeInOutCubic } from "../scene/easing.js";
 import { ORBIT_VIEWS, blendOrbit, orbitParamsOf, orbitPose } from "../scene/orbitViews.js";
 import { liftFor, parkedSpin, spinFor } from "../scene/modelSpin.js";
-import { motionReduced as reducedMotion } from "../motion.js";
 import styles from "./BuildingViewer.module.scss";
 
 const MODEL_URL = "/models/building.glb";
@@ -22,6 +21,8 @@ const FIT_ASPECT = 1.15; // keep the horizontal field at least as wide as at thi
 const STAGE = 0.55; // desktop: the building is centred and sized to about the middle 55% of the screen width
 const FOLLOW_TAU = 0.16; // seconds; scroll-follow damping time constant (higher = silkier, laggier)
 const SPIN_TAU = 0.35; // seconds; the building turns with a little more weight than the camera
+const ORBIT_TAU = 0.09; // seconds; how quickly a drag catches up with the pointer
+const THROW = 0.35; // seconds of release velocity the model keeps turning for (inertia)
 const LIFT = 0.035; // how high the building floats while turning, as a fraction of its radius
 
 
@@ -105,6 +106,7 @@ export default function BuildingViewer({ ref, onReady, sheet }) {
     let spin = 0;
     let spinTarget = 0;
     let lift = 0;
+    const orbitLeft = { yaw: 0, pitch: 0 }; // drag/keys/throw still to apply, eased out over frames
 
     const applyOpacity = (name, value) => {
       opacity[name] = value;
@@ -134,7 +136,7 @@ export default function BuildingViewer({ ref, onReady, sheet }) {
         else keepGoing = true;
       } else if (follow) {
         // Frame-rate independent exponential ease: wheel steps turn into one continuous glide.
-        const k = reducedMotion() ? 1 : 1 - Math.exp(-dt / FOLLOW_TAU);
+        const k = 1 - Math.exp(-dt / FOLLOW_TAU);
         camera.position.lerp(follow.position, k);
         camera.quaternion.slerp(follow.quaternion, k);
         const settled = camera.position.distanceTo(follow.position) < modelRadius * 1e-4 && camera.quaternion.angleTo(follow.quaternion) < 1e-4;
@@ -144,8 +146,17 @@ export default function BuildingViewer({ ref, onReady, sheet }) {
           follow = null;
         } else keepGoing = true;
       }
+      if (orbitLeft.yaw || orbitLeft.pitch) {
+        const k = 1 - Math.exp(-dt / ORBIT_TAU);
+        const yaw = orbitLeft.yaw * k, pitch = orbitLeft.pitch * k;
+        orbitLeft.yaw -= yaw;
+        orbitLeft.pitch -= pitch;
+        if (Math.abs(orbitLeft.yaw) + Math.abs(orbitLeft.pitch) < 1e-4) orbitLeft.yaw = orbitLeft.pitch = 0;
+        else keepGoing = true;
+        orbit(yaw, pitch);
+      }
       if (spin !== spinTarget || lift > 0) {
-        const k = reducedMotion() ? 1 : 1 - Math.exp(-dt / SPIN_TAU);
+        const k = 1 - Math.exp(-dt / SPIN_TAU);
         spin += (spinTarget - spin) * k;
         lift += (liftFor(spinTarget - spin) - lift) * k;
         if (Math.abs(spinTarget - spin) < 1e-4 && lift < 1e-3) {
@@ -156,7 +167,7 @@ export default function BuildingViewer({ ref, onReady, sheet }) {
         pivot.position.y = modelCenter.y + lift * LIFT * modelRadius;
       }
       for (const [name, fade] of fades) {
-        const k = FADE_MS <= 0 || reducedMotion() ? 1 : Math.min((now - fade.start) / FADE_MS, 1);
+        const k = FADE_MS <= 0 ? 1 : Math.min((now - fade.start) / FADE_MS, 1);
         applyOpacity(name, fade.from + (fade.to - fade.from) * k);
         if (k >= 1) fades.delete(name);
         else keepGoing = true;
@@ -240,7 +251,7 @@ export default function BuildingViewer({ ref, onReady, sheet }) {
           return;
         }
         follow = null;
-        const jump = instant || reducedMotion();
+        const jump = instant;
         tween = ORBIT_VIEWS[name] && !jump
           ? orbitTween(ORBIT_VIEWS[name], duration, performance.now())
           : createTween(currentPose(), target, jump ? 0 : duration, performance.now());
@@ -249,6 +260,7 @@ export default function BuildingViewer({ ref, onReady, sheet }) {
       // Scroll-linked camera: blend two views by t and glide there (cancels any running tween).
       scrubTo(fromName, toName, t) {
         tween = null;
+        orbitLeft.yaw = orbitLeft.pitch = 0;
         const pa = ORBIT_VIEWS[fromName], pb = ORBIT_VIEWS[toName];
         if (pa && pb) {
           const pose = orbitPose(modelCenter, modelRadius, blendOrbit(pa, pb, t));
@@ -262,7 +274,7 @@ export default function BuildingViewer({ ref, onReady, sheet }) {
       },
       // Scroll progress 0..1 turns the building once over the page; parked = back to a whole turn.
       spinTo(progress, parked) {
-        spinTarget = reducedMotion() ? 0 : parked ? parkedSpin(spin) : spinFor(progress);
+        spinTarget = parked ? parkedSpin(spin) : spinFor(progress);
         if (spinTarget !== spin) invalidate();
       },
       setCutaway(on) {
@@ -298,11 +310,18 @@ export default function BuildingViewer({ ref, onReady, sheet }) {
       if (elevation > 0.05 && elevation < 1.35) offset.copy(tilted);
       camera.position.copy(target).add(offset);
       camera.lookAt(target);
+    };
+    // Queue a turn; the frame loop eases it in, so drags and throws glide instead of snapping.
+    const nudge = (dYaw, dPitch) => {
+      tween = null;
+      follow = null;
+      orbitLeft.yaw += dYaw;
+      orbitLeft.pitch += dPitch;
       invalidate();
     };
     const onPointerDown = (event) => {
       if (!interactiveOn || (event.pointerType === "mouse" && event.button !== 0)) return;
-      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, type: event.pointerType };
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, type: event.pointerType, moves: [] };
       if (event.pointerType === "mouse") host.setPointerCapture(event.pointerId);
     };
     const onPointerMove = (event) => {
@@ -310,17 +329,29 @@ export default function BuildingViewer({ ref, onReady, sheet }) {
       const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
       drag.x = event.clientX;
       drag.y = event.clientY;
-      orbit(-dx * 0.005, drag.type === "mouse" ? -dy * 0.004 : 0);
+      const dYaw = -dx * 0.005, dPitch = drag.type === "mouse" ? -dy * 0.004 : 0;
+      const now = performance.now();
+      drag.moves = drag.moves.filter((m) => now - m.t < 100).concat({ t: now, dYaw, dPitch });
+      nudge(dYaw, dPitch);
     };
     const endDrag = (event) => {
-      if (drag?.id === event.pointerId) drag = null;
+      if (drag?.id !== event.pointerId) return;
+      // Throw: keep turning with the last 100 ms of pointer speed, then glide to a stop.
+      const now = performance.now();
+      const recent = drag.moves.filter((m) => now - m.t < 100);
+      if (recent.length > 1) {
+        const span = Math.max(now - recent[0].t, 16) / 1000;
+        const sum = recent.reduce((acc, m) => [acc[0] + m.dYaw, acc[1] + m.dPitch], [0, 0]);
+        nudge((sum[0] / span) * THROW, (sum[1] / span) * THROW);
+      }
+      drag = null;
     };
     const onKeyDown = (event) => {
       if (!interactiveOn) return;
       const step = { ArrowLeft: [0.12, 0], ArrowRight: [-0.12, 0], ArrowUp: [0, 0.08], ArrowDown: [0, -0.08] }[event.key];
       if (!step) return;
       event.preventDefault();
-      orbit(step[0], step[1]);
+      nudge(step[0], step[1]);
     };
     const onVisibility = () => {
       if (document.hidden) {

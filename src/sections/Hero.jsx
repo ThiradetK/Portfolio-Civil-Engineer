@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import Icon from "../components/Icon";
-import { motionReduced } from "../motion";
 import { experience } from "../data/experience";
 import { profile } from "../data/profile";
 import { projects } from "../data/projects";
@@ -12,7 +11,6 @@ function CountUp({ value, delay = 700, duration = 1400 }) {
   const [shown, setShown] = useState(0);
 
   useEffect(() => {
-    if (motionReduced()) return setShown(Number(target));
     let frame = 0;
     const start = performance.now() + delay;
     const tick = (now) => {

@@ -96,17 +96,6 @@ svg {
   border: 0;
 }
 
-// Motion switch (src/motion.js): OS reduced-motion by default, header toggle overrides.
-html[data-motion="reduced"] {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-
 // ---- Shared layout: sections sit over the fixed 3D canvas ----
 // One stage: the model fills the screen behind the content. Only the panels take clicks;
 // everywhere else (gaps between panels, the side margins) a drag orbits the model.

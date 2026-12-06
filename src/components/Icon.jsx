@@ -10,7 +10,6 @@ const PATHS = {
   chevronDown: "m6 9 6 6 6-6",
   layers: "m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5",
   rotate: "M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4",
-  motion: "M3 7h10M6 12h14M3 17h8",
 };
 
 export default function Icon({ name, size = 20, label }) {

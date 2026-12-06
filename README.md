@@ -13,8 +13,8 @@ Premium scroll-driven portfolio built with Vite, React, Zustand, and GSAP Scroll
 ## Getting started
 
 ```bash
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 ## Editing content

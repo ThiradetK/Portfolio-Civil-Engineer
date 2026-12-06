@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Source 3D models (large); optimized output lives in public/models
+models-src
+.superpowers

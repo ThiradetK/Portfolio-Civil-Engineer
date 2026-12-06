@@ -1,5 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { SHEETS } from "./data/sheets";
 import { pickActiveSection } from "./scene/activeSection";
+import { scrollBlend } from "./scene/scrollBlend";
 import { viewForSection } from "./scene/sectionViews";
 import Contact from "./sections/Contact";
 import Experience from "./sections/Experience";
@@ -17,12 +19,18 @@ const BuildingViewer = lazy(() => import("./components/BuildingViewer"));
 const FLY_IN_MS = 2600;
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const readActiveSection = () => {
-  const rects = [...document.querySelectorAll(".site-main > section[id]")].map((el) => {
-    const { top, bottom } = el.getBoundingClientRect();
-    return { id: el.id, top, bottom };
-  });
-  return pickActiveSection(rects, window.innerHeight);
+const readRects = () => [...document.querySelectorAll(".site-main > section[id]")].map((el) => {
+  const { top, bottom } = el.getBoundingClientRect();
+  return { id: el.id, top, bottom };
+});
+const readActiveSection = () => pickActiveSection(readRects(), window.innerHeight);
+
+// The camera pose for the current scroll position: a blend of the two nearest sections' views.
+const scrubCamera = (viewer) => {
+  const blend = scrollBlend(readRects(), window.innerHeight);
+  if (!viewer || !blend) return null;
+  viewer.scrubTo(viewForSection(blend.from).view, viewForSection(blend.to).view, blend.t);
+  return blend;
 };
 
 export default function App() {
@@ -31,22 +39,28 @@ export default function App() {
   const [activeId, setActiveId] = useState(null);
   if (import.meta.env.DEV) window.__viewer = viewerRef;
 
-  const showSection = useCallback((id, { instant = false, duration } = {}) => {
+  // Section changes switch cutaway and interaction; the camera itself follows the scroll (scrubCamera).
+  // Inside the Showcase the camera is the visitor's, so it parks on that section's view instead.
+  const showSection = useCallback((id) => {
     setActiveId(id);
     const viewer = viewerRef.current;
     if (!viewer || !id) return;
     const { view, cutaway } = viewForSection(id);
-    viewer.goToView(view, { instant, duration });
     viewer.setCutaway(cutaway);
     viewer.setInteractive(id === "showcase");
+    if (id === "showcase") viewer.goToView(view);
   }, []);
 
-  // On load the camera swoops in from high above to the current section's view (deep links included).
+  // On load the camera swoops in from high above to the current scroll position's view (deep links included).
   const handleReady = useCallback(() => {
+    const viewer = viewerRef.current;
     activeRef.current = readActiveSection();
-    if (reducedMotion()) return showSection(activeRef.current, { instant: true });
-    viewerRef.current?.goToView("Intro", { instant: true });
-    showSection(activeRef.current, { duration: FLY_IN_MS });
+    showSection(activeRef.current);
+    if (activeRef.current === "showcase") return;
+    const blend = scrubCamera(viewer);
+    if (reducedMotion() || !blend) return;
+    viewer.goToView("Intro", { instant: true });
+    viewer.goToView(viewForSection(blend.t < 0.5 ? blend.from : blend.to).view, { duration: FLY_IN_MS });
   }, [showSection]);
 
   useEffect(() => {
@@ -55,9 +69,11 @@ export default function App() {
       frame = 0;
       document.documentElement.dataset.scrolled = window.scrollY > 8;
       const id = readActiveSection();
-      if (id === activeRef.current) return;
-      activeRef.current = id;
-      showSection(id);
+      if (id !== activeRef.current) {
+        activeRef.current = id;
+        showSection(id);
+      }
+      if (id !== "showcase") scrubCamera(viewerRef.current);
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
@@ -96,8 +112,8 @@ export default function App() {
 
   return (
     <>
-      <Suspense fallback={<img className="viewer-fallback" src="/models/poster.webp" alt="" />}>
-        <BuildingViewer ref={viewerRef} onReady={handleReady} />
+      <Suspense fallback={<div className="viewer-fallback" />}>
+        <BuildingViewer ref={viewerRef} onReady={handleReady} sheet={SHEETS[activeId ?? "top"]} />
       </Suspense>
       <div className="scroll-progress" aria-hidden="true" />
       <SiteHeader active={activeId} />

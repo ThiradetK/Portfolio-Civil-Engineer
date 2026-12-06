@@ -91,7 +91,7 @@ export default function Showcase({ viewer, active }) {
 
         <p className={styles.hint}>
           <Icon name="rotate" size={16} />
-          Drag to orbit · arrow keys rotate
+          Drag the model to orbit · arrow keys rotate
         </p>
       </div>
     </section>

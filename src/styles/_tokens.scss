@@ -1,30 +1,38 @@
-// Design tokens (ui-ux-pro-max: Swiss minimalism, industrial grey + safety orange).
+// Design tokens (ui-ux-pro-max: dark technical drawing-sheet style, premium: graphite + amber gold).
 // Components use these custom properties only — no raw hex values.
 :root {
-  --color-background: #f8fafc;
-  --color-foreground: #334155;
-  --color-heading: #0f172a;
-  --color-primary: #64748b;
-  --color-on-primary: #ffffff;
-  --color-accent: #ea580c;
-  --color-accent-hover: #f97316;
-  --color-accent-text: #c2410c;
-  --color-on-accent: #000000;
-  --color-card: #ffffff;
-  --color-muted: #ebf0f5;
-  --color-muted-foreground: #475569;
-  --color-border: #e2e8f0;
-  --color-scrim: rgb(248 250 252 / 0.55);
+  color-scheme: dark;
+  --color-background: #0a0b0d; // graphite
+  --color-foreground: #c8ccd2;
+  --color-heading: #f5f3ef; // warm white
+  --color-primary: #9aa0a8;
+  --color-on-primary: #0a0b0d;
+  --color-accent: #e3a857; // amber gold
+  --color-accent-hover: #f0bc72;
+  --color-accent-text: #e9b46a;
+  --color-on-accent: #0a0b0d;
+  --color-card: #121418;
+  --color-muted: #1b1e23;
+  --color-muted-foreground: #969ca5;
+  --color-border: rgb(255 255 255 / 0.08);
+  --color-rule: rgb(227 168 87 / 0.35); // gold hairline
+  --color-grid: rgb(255 255 255 / 0.03);
+  --color-model-bg: #0a0b0d;
+  --color-stage: #23272e; // lit floor behind the building
+  --color-stage-glow: rgb(255 226 180 / 0.1);
+  --color-glass: rgb(14 16 19 / 0.84); // no backdrop blur: it costs GPU time over the live 3D scene
+  --color-scrim: rgb(10 11 13 / 0.6);
 
-  --font-heading: "Archivo", system-ui, sans-serif;
-  --font-body: "Space Grotesk", system-ui, sans-serif;
+  --font-heading: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "Barlow", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --text-xs: 0.8125rem;
   --text-sm: 0.875rem;
   --text-base: 1rem;
   --text-lg: 1.125rem;
   --text-xl: 1.375rem;
-  --text-2xl: clamp(1.75rem, 1.3rem + 1.6vw, 2.5rem);
-  --text-3xl: clamp(2.25rem, 1.5rem + 3vw, 4rem);
+  --text-2xl: clamp(2.25rem, 1.6rem + 2.2vw, 3.5rem);
+  --text-3xl: clamp(3.25rem, 2rem + 5vw, 6.5rem);
 
   --space-1: 4px;
   --space-2: 8px;
@@ -36,10 +44,10 @@
   --space-8: 64px;
   --space-9: 96px;
 
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.06), 0 8px 24px rgb(15 23 42 / 0.08);
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 2px;
+  --shadow-card: none;
 
   --duration-fast: 150ms;
   --duration-base: 220ms;
@@ -51,5 +59,6 @@
   --z-menu: 60;
 
   --header-height: 64px;
-  --content-width: 560px;
+  --content-width: 720px;
+  --model-width: 40%; // desktop: the model's stage on the right; content gets the other 60%
 }

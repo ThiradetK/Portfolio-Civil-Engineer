@@ -4,21 +4,26 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { createTween } from "../scene/cameraTween.js";
-import { ORBIT_VIEWS, orbitPose } from "../scene/orbitViews.js";
+import { easeInOutCubic } from "../scene/easing.js";
+import { ORBIT_VIEWS, blendOrbit, orbitParamsOf, orbitPose } from "../scene/orbitViews.js";
 import styles from "./BuildingViewer.module.scss";
 
 const MODEL_URL = "/models/building.glb";
 const POSTER_URL = "/models/poster.webp";
 const TWEEN_MS = 1200;
 const FADE_MS = 400;
-// services/other hold the roof sheets (SketchUp tags M&E / Layer0).
-const CUTAWAY_GROUPS = ["envelope", "facade", "roof", "services", "other", "site"];
+// Strip the walls and glazing; keep slabs, roof and services so the structure still reads as a building.
+const CUTAWAY_GROUPS = ["envelope", "facade"];
 const DESKTOP_MIN = 1024;
+const BASE_FOV = 35;
+const FIT_ASPECT = 1.15; // keep the horizontal field at least as wide as at this aspect
+const STAGE = 0.4; // desktop: the building is framed into the right 40% of the screen, behind/next to the content
+const FOLLOW_TAU = 0.14; // seconds; scroll-follow damping time constant
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Fixed full-screen model behind the page. Draws a frame only while something moves.
-export default function BuildingViewer({ ref, onReady }) {
+export default function BuildingViewer({ ref, onReady, sheet }) {
   const hostRef = useRef(null);
   const apiRef = useRef(null);
   const onReadyRef = useRef(onReady);
@@ -33,6 +38,7 @@ export default function BuildingViewer({ ref, onReady }) {
     goToView: (name, opts) => apiRef.current?.goToView(name, opts),
     setCutaway: (on) => apiRef.current?.setCutaway(on),
     setLayerVisible: (group, on) => apiRef.current?.setLayerVisible(group, on),
+    scrubTo: (from, to, t) => apiRef.current?.scrubTo(from, to, t),
     setInteractive: (on) => {
       setInteractiveState(on);
       apiRef.current?.setInteractive(on);
@@ -46,7 +52,7 @@ export default function BuildingViewer({ ref, onReady }) {
 
     let renderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: window.innerWidth >= 700, powerPreference: "high-performance" });
+      renderer = new THREE.WebGLRenderer({ antialias: window.innerWidth >= 700, alpha: true, powerPreference: "high-performance" });
     } catch (error) {
       console.error("3D view unavailable (WebGL):", error);
       setStatus("failed");
@@ -55,16 +61,17 @@ export default function BuildingViewer({ ref, onReady }) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < DESKTOP_MIN ? 1.5 : 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.9;
+    renderer.toneMappingExposure = 1.05;
+    renderer.setClearColor(0x000000, 0); // transparent: the CSS spotlight glow shows behind the building
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xebf0f5);
+    
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.55;
+    scene.environmentIntensity = 0.8;
     scene.add(new THREE.HemisphereLight(0xf8fafc, 0x8a8f86, 1.1));
-    const sun = new THREE.DirectionalLight(0xfff3dc, 2.2);
+    const sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
     sun.position.set(-30, 50, 30);
     scene.add(sun);
 
@@ -78,6 +85,9 @@ export default function BuildingViewer({ ref, onReady }) {
     let groups = {};
     let modelCenter = new THREE.Vector3();
     let tween = null;
+    let follow = null; // { position, quaternion } the camera eases toward while scrolling
+    let lastFrame = 0;
+    let modelRadius = 1;
     const fades = new Map(); // group name -> { from, to, start }
     const opacity = {}; // group name -> current 0..1
     const layerOff = {};
@@ -105,12 +115,25 @@ export default function BuildingViewer({ ref, onReady }) {
       raf = 0;
       if (disposed) return;
       let keepGoing = false;
+      const dt = Math.min((now - (lastFrame || now)) / 1000, 0.1);
+      lastFrame = now;
       if (tween) {
         const { pose, done } = tween.sample(now);
         camera.position.copy(pose.position);
         camera.quaternion.copy(pose.quaternion);
         if (done) tween = null;
         else keepGoing = true;
+      } else if (follow) {
+        // Frame-rate independent exponential ease: wheel steps turn into one continuous glide.
+        const k = reducedMotion() ? 1 : 1 - Math.exp(-dt / FOLLOW_TAU);
+        camera.position.lerp(follow.position, k);
+        camera.quaternion.slerp(follow.quaternion, k);
+        const settled = camera.position.distanceTo(follow.position) < modelRadius * 1e-4 && camera.quaternion.angleTo(follow.quaternion) < 1e-4;
+        if (settled) {
+          camera.position.copy(follow.position);
+          camera.quaternion.copy(follow.quaternion);
+          follow = null;
+        } else keepGoing = true;
       }
       for (const [name, fade] of fades) {
         const k = FADE_MS <= 0 || reducedMotion() ? 1 : Math.min((now - fade.start) / FADE_MS, 1);
@@ -127,18 +150,26 @@ export default function BuildingViewer({ ref, onReady }) {
       if (keepGoing) invalidate();
     };
     const invalidate = () => {
-      if (!raf && !disposed && !document.hidden) raf = requestAnimationFrame(frame);
+      if (disposed || document.hidden) return;
+      if (!raf) {
+        lastFrame = 0; // first frame after idle gets dt = 0, no jump
+        raf = requestAnimationFrame(frame);
+      }
     };
 
-    const applyViewOffset = () => {
-      const w = width(), h = height();
-      if (w >= DESKTOP_MIN) camera.setViewOffset(w, h, -w * 0.18, 0, w, h);
-      else camera.clearViewOffset();
-    };
     const setSize = () => {
-      renderer.setSize(width(), height(), false);
-      camera.aspect = width() / height();
-      applyViewOffset();
+      const w = width(), h = height();
+      const desktop = w >= DESKTOP_MIN;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      // Fit the building to its stage (right 40% on desktop, full width on mobile); a narrow stage
+      // widens the vertical FOV so the building still fits side to side.
+      const stageAspect = (desktop ? w * STAGE : w) / h;
+      const halfTan = Math.tan(THREE.MathUtils.degToRad(BASE_FOV / 2)) * Math.max(1, FIT_ASPECT / stageAspect);
+      camera.fov = Math.min(THREE.MathUtils.radToDeg(2 * Math.atan(halfTan)), 58);
+      // Shift the image so the model centre lands in the middle of the stage (80% across on desktop).
+      if (desktop) camera.setViewOffset(w, h, -w * (0.5 - STAGE / 2), 0, w, h);
+      else camera.clearViewOffset();
       camera.updateProjectionMatrix();
       invalidate();
     };
@@ -158,6 +189,27 @@ export default function BuildingViewer({ ref, onReady }) {
     };
     const groupTarget = (name) => !(layerOff[name] || (cutaway && CUTAWAY_GROUPS.includes(name)));
 
+    // Tween around the building (not a straight line through it), aiming at its centre the whole way.
+    const orbitTween = (toParams, duration, start) => {
+      const fromParams = orbitParamsOf(camera.position, modelCenter, modelRadius);
+      const fromQuaternion = camera.quaternion.clone();
+      return {
+        sample(now) {
+          const t = Math.min(Math.max((now - start) / duration, 0), 1);
+          const k = easeInOutCubic(t);
+          const pose = orbitPose(modelCenter, modelRadius, blendOrbit(fromParams, toParams, k));
+          return {
+            pose: {
+              position: new THREE.Vector3().fromArray(pose.position),
+              // Ease from wherever the camera was looking into looking at the centre.
+              quaternion: fromQuaternion.clone().slerp(new THREE.Quaternion().fromArray(pose.quaternion), k),
+            },
+            done: t >= 1,
+          };
+        },
+      };
+    };
+
     const api = {
       goToView(name, { instant = false, duration = TWEEN_MS } = {}) {
         if (!Object.keys(views).length) {
@@ -169,8 +221,25 @@ export default function BuildingViewer({ ref, onReady }) {
           if (import.meta.env.DEV) console.warn(`Unknown view "${name}"`);
           return;
         }
+        follow = null;
         const jump = instant || reducedMotion();
-        tween = createTween(currentPose(), target, jump ? 0 : duration, performance.now());
+        tween = ORBIT_VIEWS[name] && !jump
+          ? orbitTween(ORBIT_VIEWS[name], duration, performance.now())
+          : createTween(currentPose(), target, jump ? 0 : duration, performance.now());
+        invalidate();
+      },
+      // Scroll-linked camera: blend two views by t and glide there (cancels any running tween).
+      scrubTo(fromName, toName, t) {
+        tween = null;
+        const pa = ORBIT_VIEWS[fromName], pb = ORBIT_VIEWS[toName];
+        if (pa && pb) {
+          const pose = orbitPose(modelCenter, modelRadius, blendOrbit(pa, pb, t));
+          follow = { position: new THREE.Vector3().fromArray(pose.position), quaternion: new THREE.Quaternion().fromArray(pose.quaternion) };
+        } else {
+          const a = poseOf(fromName), b = poseOf(toName);
+          if (!a || !b) return;
+          follow = { position: a.position.lerp(b.position, t), quaternion: a.quaternion.slerp(b.quaternion, t) };
+        }
         invalidate();
       },
       setCutaway(on) {
@@ -196,6 +265,7 @@ export default function BuildingViewer({ ref, onReady }) {
     };
     const orbit = (dYaw, dPitch) => {
       tween = null;
+      follow = null;
       const target = orbitTarget();
       const offset = camera.position.clone().sub(target);
       offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), dYaw);
@@ -274,8 +344,16 @@ export default function BuildingViewer({ ref, onReady }) {
             opacity[group.name] = 1;
           }
           const bounds = new THREE.Box3().setFromObject(model);
-          bounds.getCenter(modelCenter);
+          // Aim at the building itself: the site/landscape spreads wider and would pull the framing off-centre.
+          const building = new THREE.Box3();
+          model.children.forEach((group) => group.name !== "site" && building.expandByObject(group));
+          (building.isEmpty() ? bounds : building).getCenter(modelCenter);
           const radius = bounds.getBoundingSphere(new THREE.Sphere()).radius;
+          modelRadius = radius;
+          // Blueprint ground grid under the building.
+          const grid = new THREE.GridHelper(radius * 8, 64, 0x4a4338, 0x24262b);
+          grid.position.set(modelCenter.x, bounds.min.y - 0.02, modelCenter.z);
+          scene.add(grid);
           // Computed aerial stops sit alongside the SketchUp scenes from the glb.
           for (const [name, params] of Object.entries(ORBIT_VIEWS)) views[name] = orbitPose(modelCenter, radius, params);
           scene.add(model);
@@ -337,6 +415,17 @@ export default function BuildingViewer({ ref, onReady }) {
         role={interactive ? "application" : undefined}
         aria-label={interactive ? "3D building model. Drag or use arrow keys to orbit." : undefined}
       />
+      <div className={styles.hud} aria-hidden="true">
+        {["tl", "tr", "bl", "br"].map((pos) => <span key={pos} className={styles.corner} data-pos={pos} />)}
+        <span className={styles.tag}>{status === "loading" ? "Loading model…" : status === "failed" ? "Preview image" : "Live model · SketchUp → glTF"}</span>
+        {sheet && (
+          <div className={styles.titleBlock}>
+            <span>Sheet {sheet.number}</span>
+            <strong key={sheet.number}>{sheet.title}</strong>
+          </div>
+        )}
+        {interactive && <span className={styles.hint}>Drag to orbit · arrow keys rotate</span>}
+      </div>
     </div>
   );
 }

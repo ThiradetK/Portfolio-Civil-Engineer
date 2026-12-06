@@ -17,7 +17,7 @@ const CUTAWAY_GROUPS = ["envelope", "facade"];
 const DESKTOP_MIN = 1024;
 const BASE_FOV = 35;
 const FIT_ASPECT = 1.15; // keep the horizontal field at least as wide as at this aspect
-const STAGE = 0.4; // desktop: the building is framed into the right 40% of the screen, behind/next to the content
+const STAGE = 0.55; // desktop: the building is centred and sized to about the middle 55% of the screen width
 const FOLLOW_TAU = 0.14; // seconds; scroll-follow damping time constant
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -162,14 +162,11 @@ export default function BuildingViewer({ ref, onReady, sheet }) {
       const desktop = w >= DESKTOP_MIN;
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
-      // Fit the building to its stage (right 40% on desktop, full width on mobile); a narrow stage
+      // Fit the building to its stage (centre 55% on desktop, full width on mobile); a narrow stage
       // widens the vertical FOV so the building still fits side to side.
       const stageAspect = (desktop ? w * STAGE : w) / h;
       const halfTan = Math.tan(THREE.MathUtils.degToRad(BASE_FOV / 2)) * Math.max(1, FIT_ASPECT / stageAspect);
       camera.fov = Math.min(THREE.MathUtils.radToDeg(2 * Math.atan(halfTan)), 58);
-      // Shift the image so the model centre lands in the middle of the stage (80% across on desktop).
-      if (desktop) camera.setViewOffset(w, h, -w * (0.5 - STAGE / 2), 0, w, h);
-      else camera.clearViewOffset();
       camera.updateProjectionMatrix();
       invalidate();
     };

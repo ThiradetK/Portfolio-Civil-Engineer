@@ -9,13 +9,6 @@
     radial-gradient(ellipse 80% 90% at var(--stage-x, 50%) 50%, var(--color-stage) 0%, var(--color-background) 75%);
   pointer-events: none;
 
-  @media (min-width: 1024px) {
-    --stage-x: 80%;
-  }
-
-  @media (max-width: 1023px) {
-    --stage-x: 50%;
-  }
 }
 
 .viewer[data-interactive] {
@@ -76,9 +69,8 @@
 
   top: calc(var(--header-height) + var(--space-4));
 
-  // Desktop: the overlay frames just the model's stage (right 40%).
   @media (min-width: 1024px) {
-    inset: calc(var(--header-height) + var(--space-4)) var(--space-5) var(--space-5) calc(100% - var(--model-width));
+    inset: calc(var(--header-height) + var(--space-4)) var(--space-5) var(--space-5);
   }
 
   // Mobile: content covers the screen, so only the title block stays (above the content, top right).

@@ -25,6 +25,12 @@
     > svg:last-child {
       margin-left: auto;
       color: var(--color-muted-foreground);
+      transition: transform var(--duration-base) var(--ease-out), color var(--duration-base) var(--ease-out);
+    }
+
+    &:hover > svg:last-child {
+      color: var(--color-accent-text);
+      transform: translate(3px, -3px);
     }
   }
 

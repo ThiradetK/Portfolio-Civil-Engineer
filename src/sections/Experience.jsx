@@ -9,8 +9,8 @@ export default function Experience() {
         <p className="eyebrow">01 · Experience</p>
         <h2 id="career-title" className="section-title">A career built close to the work.</h2>
         <ol className={styles.timeline}>
-          {experience.items.map((item) => (
-            <li key={item.id} className={styles.item}>
+          {experience.items.map((item, index) => (
+            <li key={item.id} className={styles.item} style={{ "--i": index }}>
               <p className={styles.period}>
                 <time>{item.period}</time> · {item.type}
               </p>

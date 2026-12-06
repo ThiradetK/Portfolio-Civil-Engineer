@@ -11,7 +11,7 @@ const LINKS = [
   ["#contact", "Contact"],
 ];
 
-export default function SiteHeader() {
+export default function SiteHeader({ active }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -31,7 +31,9 @@ export default function SiteHeader() {
         <ul id="main-menu">
           {LINKS.map(([href, label]) => (
             <li key={href}>
-              <a href={href} onClick={() => setOpen(false)}>{label}</a>
+              <a href={href} aria-current={active === href.slice(1) ? "location" : undefined} onClick={() => setOpen(false)}>
+                {label}
+              </a>
             </li>
           ))}
         </ul>

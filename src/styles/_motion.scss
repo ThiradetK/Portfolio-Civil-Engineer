@@ -1,0 +1,176 @@
+// Page motion. Everything is transform/opacity only (compositor-friendly), and the
+// reduced-motion rule in global.scss collapses every duration to ~0.
+
+$ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.98);
+  }
+}
+
+@keyframes bob {
+  50% {
+    transform: translateY(4px);
+  }
+}
+
+@keyframes nudge-down {
+  40% {
+    transform: translateY(3px);
+  }
+}
+
+// ---- Hero: plays on first paint, no JS needed, so the name and résumé button never wait ----
+#top > .card {
+  animation: card-in 700ms var(--ease-out) both;
+
+  > * {
+    animation: rise-in 600ms var(--ease-out) both;
+  }
+
+  @for $i from 1 through 8 {
+    > :nth-child(#{$i}) {
+      animation-delay: #{120 + $i * 70}ms;
+    }
+  }
+}
+
+#top > .card + * {
+  animation: rise-in 600ms var(--ease-out) 900ms both;
+
+  svg {
+    animation: bob 1.6s ease-in-out 1.6s infinite;
+  }
+}
+
+// ---- Scroll reveal: App adds .reveal, then .is-in when the element enters the viewport ----
+.reveal {
+  opacity: 0;
+  transform: translateY(32px) scale(0.98);
+  transition: opacity 700ms var(--ease-out), transform 800ms var(--ease-out);
+
+  &.card > * {
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity 500ms var(--ease-out), transform 600ms var(--ease-out);
+  }
+
+  @for $i from 1 through 8 {
+    &.card > :nth-child(#{$i}) {
+      transition-delay: #{100 + $i * 60}ms;
+    }
+  }
+}
+
+.reveal.is-in,
+.reveal.is-in.card > * {
+  opacity: 1;
+  transform: none;
+}
+
+// Eyebrow gets an accent rule that draws in with its card.
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+
+  &::before {
+    content: "";
+    width: 20px;
+    height: 2px;
+    background: var(--color-accent);
+    transform-origin: left;
+    transition: transform 600ms var(--ease-out) 300ms;
+  }
+}
+
+.reveal:not(.is-in) .eyebrow::before {
+  transform: scaleX(0);
+}
+
+// ---- Scroll progress bar (scroll-driven animation where supported; hidden otherwise) ----
+.scroll-progress {
+  display: none;
+}
+
+@supports (animation-timeline: scroll()) {
+  @keyframes grow-x {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  .scroll-progress {
+    display: block;
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: calc(var(--z-header) + 1);
+    height: 3px;
+    background: var(--color-accent);
+    transform-origin: left;
+    animation: grow-x linear both;
+    animation-timeline: scroll(root);
+  }
+}
+
+// ---- Micro-interactions ----
+.btn {
+  transition: background-color var(--duration-base) var(--ease-out), border-color var(--duration-base) var(--ease-out),
+    transform var(--duration-base) $ease-spring, box-shadow var(--duration-base) var(--ease-out);
+
+  @media (hover: hover) {
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgb(15 23 42 / 0.12);
+    }
+  }
+
+  &:active {
+    transform: translateY(0) scale(0.97);
+    box-shadow: none;
+  }
+}
+
+.btn--primary:hover {
+  box-shadow: 0 8px 20px rgb(234 88 12 / 0.3);
+}
+
+// The download arrow dips on hover, like it's dropping into the tray.
+.btn--primary:hover svg {
+  animation: nudge-down 700ms var(--ease-out);
+}
+
+.tag {
+  transition: transform var(--duration-fast) var(--ease-out), background-color var(--duration-base) var(--ease-out);
+
+  &:hover {
+    transform: translateY(-1px);
+    background: color-mix(in srgb, var(--color-accent) 14%, var(--color-muted));
+  }
+}
+
+details > div,
+details > ul,
+details > h4 {
+  animation: rise-in 400ms var(--ease-out) both;
+}
+
+// Reduced motion: no movement, but cards still fade in so the page doesn't feel dead.
+// Higher specificity than the global `*` duration kill, so these durations survive it.
+@media (prefers-reduced-motion: reduce) {
+  html .reveal,
+  html .reveal.card > * {
+    transform: none;
+    transition-property: opacity !important;
+    transition-duration: 500ms !important;
+  }
+}

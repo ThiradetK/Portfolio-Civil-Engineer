@@ -10,6 +10,18 @@
     grid-template-columns: 32px 1fr;
     column-gap: var(--space-3);
     counter-increment: step;
+    transition: opacity 500ms var(--ease-out), transform 600ms var(--ease-out);
+
+    @for $i from 1 through 8 {
+      &:nth-child(#{$i}) {
+        transition-delay: #{300 + $i * 120}ms;
+      }
+    }
+
+    :global(.reveal:not(.is-in)) & {
+      opacity: 0;
+      transform: translateX(-16px);
+    }
   }
 
   li::before {

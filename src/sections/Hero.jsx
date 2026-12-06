@@ -1,8 +1,35 @@
+import { useEffect, useState } from "react";
 import Icon from "../components/Icon";
 import { experience } from "../data/experience";
 import { profile } from "../data/profile";
 import { projects } from "../data/projects";
 import styles from "./Hero.module.scss";
+
+// Counts 0 → value once the hero card has landed. Screen readers get the final value only.
+function CountUp({ value, delay = 700, duration = 1400 }) {
+  const [, target, suffix] = String(value).match(/^(\d+)(.*)$/) ?? [null, 0, String(value)];
+  const [shown, setShown] = useState(0);
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return setShown(Number(target));
+    let frame = 0;
+    const start = performance.now() + delay;
+    const tick = (now) => {
+      const t = Math.min(Math.max((now - start) / duration, 0), 1);
+      setShown(Math.round(Number(target) * (1 - (1 - t) ** 3)));
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [target, delay, duration]);
+
+  return (
+    <>
+      <span aria-hidden="true">{shown}{suffix}</span>
+      <span className="sr-only">{value}</span>
+    </>
+  );
+}
 
 export default function Hero() {
   const years = new Date().getFullYear() - profile.careerStartYear;
@@ -21,10 +48,10 @@ export default function Hero() {
         <p className="lead">{profile.tagline}</p>
 
         <dl className={styles.stats}>
-          {stats.map(([value, label]) => (
+          {stats.map(([value, label], index) => (
             <div key={label}>
               <dt>{label}</dt>
-              <dd>{value}</dd>
+              <dd><CountUp value={value} delay={700 + index * 150} /></dd>
             </div>
           ))}
         </dl>

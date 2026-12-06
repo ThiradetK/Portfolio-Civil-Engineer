@@ -45,10 +45,15 @@ main > .section {
   font: inherit;
   font-size: var(--text-sm);
   cursor: pointer;
-  transition: border-color var(--duration-base) var(--ease-out), background-color var(--duration-base) var(--ease-out);
+  transition: border-color var(--duration-base) var(--ease-out), background-color var(--duration-base) var(--ease-out),
+    color var(--duration-base) var(--ease-out), transform var(--duration-fast) var(--ease-out);
 
   &:hover {
     border-color: var(--color-primary);
+  }
+
+  &:active {
+    transform: scale(0.95);
   }
 
   &[aria-checked="true"] {

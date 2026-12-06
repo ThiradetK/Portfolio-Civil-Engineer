@@ -159,7 +159,7 @@ export default function BuildingViewer({ ref, onReady }) {
     const groupTarget = (name) => !(layerOff[name] || (cutaway && CUTAWAY_GROUPS.includes(name)));
 
     const api = {
-      goToView(name, { instant = false } = {}) {
+      goToView(name, { instant = false, duration = TWEEN_MS } = {}) {
         if (!Object.keys(views).length) {
           pending = { view: name, instant: true };
           return;
@@ -170,7 +170,7 @@ export default function BuildingViewer({ ref, onReady }) {
           return;
         }
         const jump = instant || reducedMotion();
-        tween = createTween(currentPose(), target, jump ? 0 : TWEEN_MS, performance.now());
+        tween = createTween(currentPose(), target, jump ? 0 : duration, performance.now());
         invalidate();
       },
       setCutaway(on) {

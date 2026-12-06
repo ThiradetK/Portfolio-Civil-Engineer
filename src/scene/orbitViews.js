@@ -10,6 +10,8 @@ export const ORBIT_VIEWS = {
   Overview: { azimuth: 0.4, elevation: 0.7, distance: 2.3 },
   Plan: { azimuth: 0, elevation: 1.2, distance: 2.2 },
   Wide: { azimuth: -1.2, elevation: 0.28, distance: 2.4 },
+  // Start of the load-in fly-over: high and far, then the camera swoops to the first section.
+  Intro: { azimuth: -0.5, elevation: 1.0, distance: 3.6 },
 };
 
 // Returns { position:[x,y,z], quaternion:[x,y,z,w] } — the same shape as SketchUp views in the glb.

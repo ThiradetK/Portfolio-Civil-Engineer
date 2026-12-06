@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { pickActiveSection } from "./scene/activeSection";
 import { viewForSection } from "./scene/sectionViews";
 import Contact from "./sections/Contact";
@@ -7,6 +7,7 @@ import Expertise from "./sections/Expertise";
 import Hero from "./sections/Hero";
 import Lessons from "./sections/Lessons";
 import Projects from "./sections/Projects";
+import Showcase from "./sections/Showcase";
 import SiteHeader from "./sections/SiteHeader";
 import "./styles/global.scss";
 
@@ -24,9 +25,11 @@ const readActiveSection = () => {
 export default function App() {
   const viewerRef = useRef(null);
   const activeRef = useRef(null);
+  const [showcaseActive, setShowcaseActive] = useState(false);
   if (import.meta.env.DEV) window.__viewer = viewerRef;
 
   const showSection = useCallback((id, instant) => {
+    setShowcaseActive(id === "showcase");
     const viewer = viewerRef.current;
     if (!viewer || !id) return;
     const { view, cutaway } = viewForSection(id);
@@ -73,6 +76,7 @@ export default function App() {
         <Experience />
         <Projects />
         <Expertise />
+        <Showcase viewer={viewerRef} active={showcaseActive} />
         <Lessons />
         <Contact />
       </main>

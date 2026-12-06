@@ -1,0 +1,106 @@
+// Empty space around the card passes pointer events through to the model behind it.
+main > .section {
+  pointer-events: none; // beats global .site-main > *
+
+  > * {
+    pointer-events: auto;
+  }
+
+  // On narrow screens the card covers the model; leave open space below it to drag in.
+  @media (max-width: 1023px) {
+    padding-bottom: 60svh;
+  }
+}
+
+.caption {
+  margin-top: var(--space-2);
+  color: var(--color-accent-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.label {
+  margin-top: var(--space-5);
+  padding: 0;
+  color: var(--color-heading);
+  font-family: var(--font-heading);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.chip {
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-card);
+  color: var(--color-foreground);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: border-color var(--duration-base) var(--ease-out), background-color var(--duration-base) var(--ease-out);
+
+  &:hover {
+    border-color: var(--color-primary);
+  }
+
+  &[aria-checked="true"] {
+    border-color: var(--color-heading);
+    background: var(--color-heading);
+    color: var(--color-card);
+  }
+}
+
+.cutaway {
+  margin-top: var(--space-4);
+
+  &[aria-pressed="true"] {
+    border-color: var(--color-accent);
+    color: var(--color-accent-text);
+  }
+}
+
+.layers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-bottom: var(--space-1);
+  }
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+
+  input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--color-accent);
+    cursor: pointer;
+  }
+}
+
+.hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  color: var(--color-muted-foreground);
+  font-size: var(--text-xs);
+}

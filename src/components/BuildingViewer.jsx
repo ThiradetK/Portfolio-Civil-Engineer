@@ -11,7 +11,8 @@ const MODEL_URL = "/models/building.glb";
 const POSTER_URL = "/models/poster.webp";
 const TWEEN_MS = 1200;
 const FADE_MS = 400;
-const CUTAWAY_GROUPS = ["envelope", "facade", "roof", "site"];
+// services/other hold the roof sheets (SketchUp tags M&E / Layer0).
+const CUTAWAY_GROUPS = ["envelope", "facade", "roof", "services", "other", "site"];
 const DESKTOP_MIN = 1024;
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;

@@ -99,6 +99,11 @@ svg {
 .site-main {
   position: relative;
   z-index: var(--z-content);
+  pointer-events: none; // let drags reach the model; sections opt back in
+
+  > * {
+    pointer-events: auto;
+  }
 }
 
 .section {

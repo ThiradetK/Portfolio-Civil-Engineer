@@ -30,3 +30,13 @@ test("when no section holds the midpoint, nearest edge wins", () => {
 test("empty list gives null", () => {
   assert.equal(pickActiveSection([], 800), null);
 });
+
+test("at the bottom of the page the last section is active even if the midpoint never reaches it", () => {
+  // Viewport 1600px tall (midpoint 800); the page ends with a short last section starting at 850.
+  const rects = [
+    { id: "lessons", top: 100, bottom: 850 },
+    { id: "contact", top: 850, bottom: 1600 },
+  ];
+  assert.equal(pickActiveSection(rects, 1600), "lessons");
+  assert.equal(pickActiveSection(rects, 1600, 1600), "contact"); // page bottom at the viewport bottom
+});

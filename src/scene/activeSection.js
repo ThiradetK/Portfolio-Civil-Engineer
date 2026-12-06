@@ -1,5 +1,8 @@
 // rects: [{ id, top, bottom }] in viewport pixels. Returns the id holding the viewport midpoint, else the nearest one.
-export function pickActiveSection(rects, viewportHeight) {
+// pageBottom (viewport-relative bottom of the page, optional): scrolled to the end, the last section is
+// active even when it is too short for the midpoint to reach it (matches scrollBlend's clamp).
+export function pickActiveSection(rects, viewportHeight, pageBottom = Infinity) {
+  if (rects.length && pageBottom <= viewportHeight + 1) return rects[rects.length - 1].id;
   const mid = viewportHeight / 2;
   let best = null;
   let bestDistance = Infinity;

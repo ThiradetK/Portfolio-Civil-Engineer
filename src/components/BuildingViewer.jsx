@@ -27,7 +27,7 @@ const LIFT = 0.035; // how high the building floats while turning, as a fraction
 
 
 // Fixed full-screen model behind the page. Draws a frame only while something moves.
-export default function BuildingViewer({ ref, onReady, sheet }) {
+export default function BuildingViewer({ ref, onReady, sheet, keyboard = false }) {
   const hostRef = useRef(null);
   const apiRef = useRef(null);
   const onReadyRef = useRef(onReady);
@@ -449,11 +449,14 @@ export default function BuildingViewer({ ref, onReady, sheet }) {
       host.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("visibilitychange", onVisibility);
       renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
+      // Meshes and the grid (LineSegments) alike: anything holding GPU geometry or materials.
       scene.traverse((obj) => {
-        if (!obj.isMesh) return;
-        obj.geometry.dispose();
-        for (const key of ["map", "normalMap", "roughnessMap", "metalnessMap"]) obj.material[key]?.dispose();
-        obj.material.dispose();
+        obj.geometry?.dispose();
+        for (const material of [obj.material].flat()) {
+          if (!material) continue;
+          for (const key of ["map", "normalMap", "roughnessMap", "metalnessMap"]) material[key]?.dispose();
+          material.dispose();
+        }
       });
       scene.environment?.dispose();
       pmrem.dispose();
@@ -463,14 +466,15 @@ export default function BuildingViewer({ ref, onReady, sheet }) {
   }, []);
 
   return (
-    <div className={styles.viewer} data-status={status} data-interactive={interactive || undefined} aria-hidden={!interactive}>
+    <div className={styles.viewer} data-status={status} data-interactive={interactive || undefined} aria-hidden={!keyboard}>
       <img className={styles.poster} src={POSTER_URL} alt="" onError={(event) => event.currentTarget.remove()} />
       <div
         ref={hostRef}
         className={styles.canvas}
-        tabIndex={interactive ? 0 : -1}
-        role={interactive ? "application" : undefined}
-        aria-label={interactive ? "3D building model. Drag or use arrow keys to orbit." : undefined}
+        // No tabIndex at all outside the Showcase: -1 would still take focus on click and grab arrow keys.
+        tabIndex={keyboard ? 0 : undefined}
+        role={keyboard ? "application" : undefined}
+        aria-label={keyboard ? "3D building model. Drag or use arrow keys to orbit." : undefined}
       />
       <div className={styles.hud} aria-hidden="true">
         {["tl", "tr", "bl", "br"].map((pos) => <span key={pos} className={styles.corner} data-pos={pos} />)}

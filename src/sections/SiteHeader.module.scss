@@ -15,7 +15,7 @@
 
   // Past the top the bar slims down and the logo shrinks, leaving more room for the page.
   :global(html[data-scrolled="true"]) & {
-    height: calc(var(--header-height) - 10px);
+    height: var(--header-height-compact);
     border-color: var(--color-border);
     background: color-mix(in srgb, var(--color-background) 94%, transparent);
     box-shadow: 0 4px 20px rgb(15 23 42 / 0.08);
@@ -237,7 +237,7 @@
   }
 
   :global(html[data-scrolled="true"]) .nav {
-    top: calc(var(--header-height) - 10px);
+    top: var(--header-height-compact);
   }
 
   .nav[data-open] {

@@ -25,12 +25,12 @@ const readRects = () => [...document.querySelectorAll(".site-main > section[id]"
   const { top, bottom } = el.getBoundingClientRect();
   return { id: el.id, top, bottom };
 });
-const readActiveSection = () => pickActiveSection(readRects(), window.innerHeight);
+const pageBottom = () => document.documentElement.scrollHeight - window.scrollY; // viewport-relative
+const readActiveSection = () => pickActiveSection(readRects(), window.innerHeight, pageBottom());
 
 // The camera pose for the current scroll position: a blend of the two nearest sections' views.
 const scrubCamera = (viewer) => {
-  const pageBottom = document.documentElement.scrollHeight - window.scrollY;
-  const blend = scrollBlend(readRects(), window.innerHeight, pageBottom);
+  const blend = scrollBlend(readRects(), window.innerHeight, pageBottom());
   if (!viewer || !blend) return null;
   viewer.scrubTo(viewForSection(blend.from).view, viewForSection(blend.to).view, blend.t);
   return blend;
@@ -100,14 +100,15 @@ export default function App() {
   }, [showSection]);
 
   // Smooth page scrolling: wheel steps become one glide, and the camera (which follows scroll) rides
-  // along. In-page links (nav, back to top) glide over 1–2 s by distance. Off when motion is reduced.
+  // along. In-page links (nav, back to top) glide over 1–2 s by distance.
   useEffect(() => {
     // Motion is always on: Lenis would otherwise jump instantly whenever the OS asks for less motion.
     const lenis = new Lenis({ autoRaf: true, lerp: 0.085, wheelMultiplier: 0.9, respectReducedMotion: false });
 
     const onClick = (event) => {
       const link = event.target.closest?.('a[href^="#"]');
-      if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey) return;
+      if (!link || event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; // new tab/window, download
       const target = document.getElementById(link.hash.slice(1));
       if (!target) return;
       event.preventDefault();
@@ -129,7 +130,7 @@ export default function App() {
     };
   }, []);
 
-  // Cards rise in as they enter the viewport (fade only under reduced motion, see _motion.scss).
+  // Cards rise in as they enter the viewport (styles in _motion.scss).
   // Content stays visible if JS or IntersectionObserver is missing.
   useEffect(() => {
     if (!("IntersectionObserver" in window)) return undefined;
@@ -153,9 +154,6 @@ export default function App() {
 
   return (
     <>
-      <Suspense fallback={<div className="viewer-fallback" />}>
-        <BuildingViewer ref={viewerRef} onReady={handleReady} sheet={SHEETS[activeId ?? "top"]} />
-      </Suspense>
       <div className="scroll-progress" aria-hidden="true" />
       <SiteHeader active={activeId} />
       <main className="site-main">
@@ -167,6 +165,16 @@ export default function App() {
         <Lessons />
         <Contact />
       </main>
+      {/* After the content in the DOM (z-index keeps it behind): never the first Tab stop. Keyboard
+          orbiting is only offered in the Showcase; elsewhere the canvas takes pointer drags only. */}
+      <Suspense fallback={<div className="viewer-fallback" />}>
+        <BuildingViewer
+          ref={viewerRef}
+          onReady={handleReady}
+          sheet={SHEETS[activeId ?? "top"]}
+          keyboard={activeId === "showcase"}
+        />
+      </Suspense>
     </>
   );
 }

@@ -263,14 +263,6 @@ details > summary {
   &::-webkit-details-marker {
     display: none;
   }
-
-  svg {
-    transition: transform var(--duration-base) var(--ease-out);
-  }
-}
-
-details[open] > summary svg {
-  transform: rotate(180deg);
 }
 
 // Shown while the 3D chunk downloads; matches BuildingViewer's poster.

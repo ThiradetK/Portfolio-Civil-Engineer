@@ -194,8 +194,94 @@ $ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 }
 
-details > div,
-details > ul,
-details > h4 {
-  animation: rise-in 400ms var(--ease-out) both;
+// ---- Expandable details: the panel grows open (and shrinks shut), its contents rise in one by one ----
+details {
+  interpolate-size: allow-keywords; // lets block-size animate to/from auto
+}
+
+details::details-content {
+  block-size: 0;
+  overflow: clip;
+  opacity: 0;
+  transition:
+    block-size 550ms var(--ease-out),
+    opacity 400ms var(--ease-out),
+    content-visibility 550ms allow-discrete;
+}
+
+details[open]::details-content {
+  block-size: auto;
+  opacity: 1;
+}
+
+details[open] > :not(summary) {
+  animation: rise-in 500ms var(--ease-out) both;
+
+  @for $i from 2 through 8 {
+    &:nth-child(#{$i}) {
+      animation-delay: #{($i - 2) * 70}ms;
+    }
+  }
+}
+
+details > summary {
+  cursor: pointer;
+  transition: color var(--duration-base) var(--ease-out);
+
+  svg {
+    transition: transform 450ms $ease-spring;
+  }
+
+  &:hover {
+    color: var(--color-accent-text);
+
+    svg {
+      transform: translateY(2px);
+    }
+  }
+}
+
+details[open] > summary svg,
+details[open] > summary:hover svg {
+  transform: rotate(180deg);
+}
+
+// ---- Content buttons ----
+// A light sweep crosses the button on hover; the icon moves toward what the button does.
+.btn {
+  position: relative;
+  overflow: hidden;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.22) 50%, transparent 65%);
+    transform: translateX(-120%);
+    pointer-events: none;
+  }
+
+  @media (hover: hover) {
+    &:hover::after {
+      transform: translateX(120%);
+      transition: transform 700ms var(--ease-out);
+    }
+  }
+
+  svg {
+    transition: transform var(--duration-base) $ease-spring;
+  }
+
+  &:not(.btn--primary):hover svg {
+    transform: translateX(-1px) rotate(-8deg) scale(1.1);
+  }
+}
+
+// Showcase chips lift on hover (press already sinks them).
+[role="radio"] {
+  @media (hover: hover) {
+    &:hover:not([aria-checked="true"], :active) {
+      transform: translateY(-2px);
+    }
+  }
 }

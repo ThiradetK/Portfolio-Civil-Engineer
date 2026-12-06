@@ -15,11 +15,28 @@
     color: var(--color-heading);
     font-weight: 500;
     text-decoration: none;
-    transition: border-color var(--duration-base) var(--ease-out), background-color var(--duration-base) var(--ease-out);
+    transition: border-color var(--duration-base) var(--ease-out), background-color var(--duration-base) var(--ease-out),
+      transform var(--duration-base) var(--ease-out), box-shadow var(--duration-base) var(--ease-out);
 
+    // Hover: the row slides right and a gold edge appears; press sinks it.
     &:hover {
-      border-color: var(--color-primary);
+      border-color: var(--color-rule);
       background: var(--color-muted);
+      box-shadow: inset 3px 0 0 var(--color-accent);
+      transform: translateX(4px);
+    }
+
+    &:active {
+      transform: translateX(2px) scale(0.99);
+    }
+
+    > svg:first-child {
+      transition: transform var(--duration-base) cubic-bezier(0.34, 1.56, 0.64, 1), color var(--duration-base) var(--ease-out);
+    }
+
+    &:hover > svg:first-child {
+      color: var(--color-accent-text);
+      transform: scale(1.15);
     }
 
     > svg:last-child {
@@ -63,5 +80,15 @@
     display: inline-flex;
     align-items: center;
     min-height: 44px;
+    color: var(--color-foreground);
+    text-decoration: none;
+    background: linear-gradient(var(--color-accent), var(--color-accent)) left calc(50% + 0.75em) / 0 1px no-repeat;
+    transition: color var(--duration-base) var(--ease-out), background-size 350ms var(--ease-out);
+
+    // Underline draws in from the left on hover.
+    &:hover {
+      color: var(--color-heading);
+      background-size: 100% 1px;
+    }
   }
 }

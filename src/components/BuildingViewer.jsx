@@ -6,6 +6,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { createTween } from "../scene/cameraTween.js";
 import { easeInOutCubic } from "../scene/easing.js";
 import { ORBIT_VIEWS, blendOrbit, orbitParamsOf, orbitPose } from "../scene/orbitViews.js";
+import { liftFor, parkedSpin, spinFor } from "../scene/modelSpin.js";
 import { motionReduced as reducedMotion } from "../motion.js";
 import styles from "./BuildingViewer.module.scss";
 
@@ -20,6 +21,8 @@ const BASE_FOV = 35;
 const FIT_ASPECT = 1.15; // keep the horizontal field at least as wide as at this aspect
 const STAGE = 0.55; // desktop: the building is centred and sized to about the middle 55% of the screen width
 const FOLLOW_TAU = 0.16; // seconds; scroll-follow damping time constant (higher = silkier, laggier)
+const SPIN_TAU = 0.35; // seconds; the building turns with a little more weight than the camera
+const LIFT = 0.035; // how high the building floats while turning, as a fraction of its radius
 
 
 // Fixed full-screen model behind the page. Draws a frame only while something moves.
@@ -39,6 +42,7 @@ export default function BuildingViewer({ ref, onReady, sheet }) {
     setCutaway: (on) => apiRef.current?.setCutaway(on),
     setLayerVisible: (group, on) => apiRef.current?.setLayerVisible(group, on),
     scrubTo: (from, to, t) => apiRef.current?.scrubTo(from, to, t),
+    spinTo: (progress, parked) => apiRef.current?.spinTo(progress, parked),
     setInteractive: (on) => {
       setInteractiveState(on);
       apiRef.current?.setInteractive(on);
@@ -96,6 +100,11 @@ export default function BuildingViewer({ ref, onReady, sheet }) {
     let drag = null;
     let interactiveOn = false;
     let shownModel = false;
+    // Turntable the building sits on, centred on it, so it turns in place over the static grid.
+    const pivot = new THREE.Group();
+    let spin = 0;
+    let spinTarget = 0;
+    let lift = 0;
 
     const applyOpacity = (name, value) => {
       opacity[name] = value;
@@ -135,6 +144,17 @@ export default function BuildingViewer({ ref, onReady, sheet }) {
           follow = null;
         } else keepGoing = true;
       }
+      if (spin !== spinTarget || lift > 0) {
+        const k = reducedMotion() ? 1 : 1 - Math.exp(-dt / SPIN_TAU);
+        spin += (spinTarget - spin) * k;
+        lift += (liftFor(spinTarget - spin) - lift) * k;
+        if (Math.abs(spinTarget - spin) < 1e-4 && lift < 1e-3) {
+          spin = spinTarget;
+          lift = 0;
+        } else keepGoing = true;
+        pivot.rotation.y = spin;
+        pivot.position.y = modelCenter.y + lift * LIFT * modelRadius;
+      }
       for (const [name, fade] of fades) {
         const k = FADE_MS <= 0 || reducedMotion() ? 1 : Math.min((now - fade.start) / FADE_MS, 1);
         applyOpacity(name, fade.from + (fade.to - fade.from) * k);
@@ -147,7 +167,8 @@ export default function BuildingViewer({ ref, onReady, sheet }) {
         shownModel = true;
         setStatus("ready");
       }
-      if (keepGoing) invalidate();
+      // Continue straight to the next frame: invalidate() would reset dt to 0 and stall every ease.
+      if (keepGoing && !raf && !document.hidden) raf = requestAnimationFrame(frame);
     };
     const invalidate = () => {
       if (disposed || document.hidden) return;
@@ -238,6 +259,11 @@ export default function BuildingViewer({ ref, onReady, sheet }) {
           follow = { position: a.position.lerp(b.position, t), quaternion: a.quaternion.slerp(b.quaternion, t) };
         }
         invalidate();
+      },
+      // Scroll progress 0..1 turns the building once over the page; parked = back to a whole turn.
+      spinTo(progress, parked) {
+        spinTarget = reducedMotion() ? 0 : parked ? parkedSpin(spin) : spinFor(progress);
+        if (spinTarget !== spin) invalidate();
       },
       setCutaway(on) {
         cutaway = on;
@@ -353,7 +379,10 @@ export default function BuildingViewer({ ref, onReady, sheet }) {
           scene.add(grid);
           // Computed aerial stops sit alongside the SketchUp scenes from the glb.
           for (const [name, params] of Object.entries(ORBIT_VIEWS)) views[name] = orbitPose(modelCenter, radius, params);
-          scene.add(model);
+          pivot.position.copy(modelCenter);
+          model.position.sub(modelCenter);
+          pivot.add(model);
+          scene.add(pivot);
           Object.entries(layerOff).forEach(([name, off]) => off && applyOpacity(name, 0));
           if (cutaway) CUTAWAY_GROUPS.forEach((name) => applyOpacity(name, 0));
           const first = pending.view && views[pending.view] ? pending.view : "Hero";

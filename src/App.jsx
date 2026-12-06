@@ -36,6 +36,12 @@ const scrubCamera = (viewer) => {
   return blend;
 };
 
+// The building turns once over the whole page; in the Showcase it parks so the SketchUp views line up.
+const spinModel = (viewer, parked) => {
+  const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+  viewer?.spinTo(scrollable > 0 ? window.scrollY / scrollable : 0, parked);
+};
+
 export default function App() {
   const viewerRef = useRef(null);
   const activeRef = useRef(null);
@@ -59,6 +65,7 @@ export default function App() {
     const viewer = viewerRef.current;
     activeRef.current = readActiveSection();
     showSection(activeRef.current);
+    spinModel(viewer, activeRef.current === "showcase");
     if (activeRef.current === "showcase") return;
     const blend = scrubCamera(viewer);
     if (reducedMotion() || !blend) return;
@@ -77,6 +84,7 @@ export default function App() {
         showSection(id);
       }
       if (id !== "showcase") scrubCamera(viewerRef.current);
+      spinModel(viewerRef.current, id === "showcase");
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Icon from "../components/Icon";
 import { profile } from "../data/profile";
 import styles from "./SiteHeader.module.scss";
@@ -13,6 +13,25 @@ const LINKS = [
 
 export default function SiteHeader({ active }) {
   const [open, setOpen] = useState(false);
+  const listRef = useRef(null);
+
+  // One gold indicator glides under the current section's link (desktop): measure that link.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return undefined;
+    const place = () => {
+      const link = list.querySelector("a[aria-current]");
+      list.dataset.indicator = link ? "on" : "off";
+      if (!link) return;
+      const box = link.getBoundingClientRect();
+      list.style.setProperty("--ind-x", `${box.left - list.getBoundingClientRect().left}px`);
+      list.style.setProperty("--ind-w", `${box.width}px`);
+    };
+    place();
+    const resize = new ResizeObserver(place);
+    resize.observe(list);
+    return () => resize.disconnect();
+  }, [active]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -28,7 +47,7 @@ export default function SiteHeader({ active }) {
         <span className={styles.name}>{profile.name}</span>
       </a>
       <nav className={styles.nav} data-open={open || undefined} aria-label="Main">
-        <ul id="main-menu">
+        <ul id="main-menu" ref={listRef}>
           {LINKS.map(([href, label]) => (
             <li key={href}>
               <a href={href} aria-current={active === href.slice(1) ? "location" : undefined} onClick={() => setOpen(false)}>

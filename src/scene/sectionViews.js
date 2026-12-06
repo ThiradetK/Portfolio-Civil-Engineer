@@ -1,12 +1,12 @@
-// Section id -> saved SketchUp view (names come from building.glb userData.views).
+// Section id -> camera stop (names from ORBIT_VIEWS in orbitViews.js).
 export const SECTION_VIEWS = {
-  top: { view: "Exterior 1", cutaway: false },
-  career: { view: "Exterior 2", cutaway: false },
-  projects: { view: "Section A-A", cutaway: true },
-  expertise: { view: "Section B-B", cutaway: true },
-  showcase: { view: "Model", cutaway: false },
-  lessons: { view: "Stair", cutaway: false },
-  contact: { view: "Exterior 3", cutaway: false },
+  top: { view: "Hero", cutaway: false },
+  career: { view: "Approach", cutaway: false },
+  projects: { view: "Structure", cutaway: true },
+  expertise: { view: "Frame detail", cutaway: true },
+  showcase: { view: "Overview", cutaway: false },
+  lessons: { view: "Plan", cutaway: false },
+  contact: { view: "Wide", cutaway: false },
 };
 
 export function viewForSection(id) {

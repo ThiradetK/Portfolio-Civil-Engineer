@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { experience } from "./data/experience";
 import { lessons } from "./data/lessons";
 import { profile } from "./data/profile";
@@ -6,12 +6,14 @@ import { projects } from "./data/projects";
 import { skills } from "./data/skills";
 import { socials } from "./data/socials";
 import PortfolioHero from "./components/PortfolioHero";
+import BuildingViewer from "./components/BuildingViewer";
 import "./styles/global.scss";
 
-const ConstructionScene = lazy(() => import("./components/ConstructionScene"));
 
 function App() {
   const progressRef = useRef(1);
+  const viewerRef = useRef(null);
+  if (import.meta.env.DEV) window.__viewer = viewerRef;
   const viewRef = useRef({
     azimuth: 0,
     targetAzimuth: 0,
@@ -210,24 +212,7 @@ function App() {
 
   return (
     <>
-      <div
-        className="site-world"
-        aria-label="Interactive building visualization"
-      >
-        <Suspense
-          fallback={
-            <div
-              className="scene-loading"
-              aria-label="Loading building visualization"
-            >
-              <span>STRUCTURAL MODEL / PREPARING</span>
-              <i aria-hidden="true" />
-            </div>
-          }
-        >
-          <ConstructionScene progressRef={progressRef} viewRef={viewRef} />
-        </Suspense>
-      </div>
+      <BuildingViewer ref={viewerRef} />
       <header className="site-header">
         <a className="brand" href="#top" aria-label="Thiradet Kawita, home">
           <span className="brand__mark">

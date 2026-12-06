@@ -1,0 +1,33 @@
+.steps {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+  list-style: none;
+  counter-reset: step;
+
+  li {
+    display: grid;
+    grid-template-columns: 32px 1fr;
+    column-gap: var(--space-3);
+    counter-increment: step;
+  }
+
+  li::before {
+    content: counter(step, decimal-leading-zero);
+    grid-row: span 2;
+    color: var(--color-accent-text);
+    font-family: var(--font-heading);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    line-height: 1.6;
+  }
+
+  h3 {
+    font-size: var(--text-base);
+  }
+
+  p {
+    color: var(--color-muted-foreground);
+    font-size: var(--text-sm);
+  }
+}

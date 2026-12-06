@@ -45,13 +45,4 @@ export const lessons = {
       children: [],
     },
   ],
-  connections: [
-    { from: "site-start", to: "coordination" },
-    { from: "site-start", to: "technical-clarity" },
-    { from: "coordination", to: "documentation" },
-    { from: "technical-clarity", to: "systems" },
-    { from: "documentation", to: "project-controls" },
-    { from: "systems", to: "project-controls" },
-    { from: "project-controls", to: "leadership" },
-  ],
 };

@@ -25,11 +25,6 @@ export const projects = {
         "A single source of truth only works if every stakeholder trusts and uses it",
         "Project controls are as much about communication as they are about numbers",
       ],
-      links: {
-        live: null,
-        github: null,
-      },
-      image: null,
     },
     {
       id: "proj-2",
@@ -56,11 +51,6 @@ export const projects = {
         "3D models are most valuable when they drive conversations with consultants and site teams",
         "Simple, well-designed Excel tools can become the backbone of site logistics",
       ],
-      links: {
-        live: null,
-        github: null,
-      },
-      image: null,
     },
     {
       id: "proj-3",
@@ -87,11 +77,6 @@ export const projects = {
         "Progress systems succeed when they match how work actually happens on the ground",
         "Documentation that people use is more valuable than documentation that is merely complete",
       ],
-      links: {
-        live: null,
-        github: null,
-      },
-      image: null,
     },
     {
       id: "proj-4",
@@ -117,11 +102,6 @@ export const projects = {
         "Technical competence and presence on site build trust faster than titles",
         "Early career field experience becomes the reference for every later decision",
       ],
-      links: {
-        live: null,
-        github: null,
-      },
-      image: null,
     },
   ],
 };

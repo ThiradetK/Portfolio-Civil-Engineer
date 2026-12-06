@@ -8,9 +8,6 @@ importers:
 
   .:
     dependencies:
-      gsap:
-        specifier: ^3.12.5
-        version: 3.15.0
       react:
         specifier: ^19.2.8
         version: 19.2.8
@@ -20,9 +17,6 @@ importers:
       three:
         specifier: 0.186.0
         version: 0.186.0
-      zustand:
-        specifier: ^5.0.3
-        version: 5.0.14(@types/react@19.2.18)(react@19.2.8)
     devDependencies:
       '@gltf-transform/core':
         specifier: ^4.5.1
@@ -586,9 +580,6 @@ packages:
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
     os: [darwin]
 
-  gsap@3.15.0:
-    resolution: {integrity: sha512-dMW4CWBTUK1AEEDeZc1g4xpPGIrSf9fJF960qbTZmN/QwZIWY5wgliS6JWl9/25fpTGJrMRtSjGtOmPnfjZB+A==}
-
   immutable@5.1.9:
     resolution: {integrity: sha512-m8nVez3rwrgmWxtLMt1ZYXB2Lv7OKYn/disyxAlSDYAlKSlFoPPfIAmAM/M5xqL4m4C/wAPw7S2/CNaUii1Hxg==}
 
@@ -831,24 +822,6 @@ packages:
       tsx:
         optional: true
       yaml:
-        optional: true
-
-  zustand@5.0.14:
-    resolution: {integrity: sha512-/8tAspM5LMPr28b3fwLYrtdj77ECpfZviaP75CMTnwO8ISyaE4GDIG/9rDDYq/cH9D2Xw2A2RXglLInmVBQB/g==}
-    engines: {node: '>=12.20.0'}
-    peerDependencies:
-      '@types/react': '>=18.0.0'
-      immer: '>=9.0.6'
-      react: '>=18.0.0'
-      use-sync-external-store: '>=1.2.0'
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
-      immer:
-        optional: true
-      react:
-        optional: true
-      use-sync-external-store:
         optional: true
 
 snapshots:
@@ -1178,8 +1151,6 @@ snapshots:
   fsevents@2.3.3:
     optional: true
 
-  gsap@3.15.0: {}
-
   immutable@5.1.9: {}
 
   iota-array@1.0.0: {}
@@ -1406,8 +1377,3 @@ snapshots:
     optionalDependencies:
       fsevents: 2.3.3
       sass: 1.102.0
-
-  zustand@5.0.14(@types/react@19.2.18)(react@19.2.8):
-    optionalDependencies:
-      '@types/react': 19.2.18
-      react: 19.2.8

@@ -106,6 +106,7 @@ $ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   from {
     clip-path: inset(0 0 100% 0);
     transform: translateY(0.35em);
+    letter-spacing: 0.1em; // the name settles from wide to tight as it rises
   }
 
   to {

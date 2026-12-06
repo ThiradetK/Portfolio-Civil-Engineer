@@ -32,6 +32,7 @@ function CountUp({ value, delay = 700, duration = 1400 }) {
 
 export default function Hero() {
   const years = new Date().getFullYear() - profile.careerStartYear;
+  const role = profile.title.replaceAll(" | ", " / ");
   const stats = [
     [`${years}+`, "years on site and in project controls"],
     [experience.items.length, "companies"],
@@ -43,7 +44,7 @@ export default function Hero() {
       <div className={`card ${styles.card}`}>
         <p className="eyebrow">Project Engineer · Project Control · {profile.location}</p>
         <h1 id="hero-title" className={styles.title}>{profile.name}</h1>
-        <p className={styles.role}>{profile.title.replaceAll(" | ", " / ")}</p>
+        <p className={styles.role} style={{ "--chars": role.length }}>{role}</p>
         <p className="lead">{profile.tagline}</p>
 
         <dl className={styles.stats}>

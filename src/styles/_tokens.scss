@@ -1,0 +1,65 @@
+// Design tokens (ui-ux-pro-max: dark technical drawing-sheet style, premium: graphite + amber gold).
+// Components use these custom properties only — no raw hex values.
+:root {
+  color-scheme: dark;
+  --color-background: #0a0b0d; // graphite
+  --color-foreground: #c8ccd2;
+  --color-heading: #f5f3ef; // warm white
+  --color-primary: #9aa0a8;
+  --color-on-primary: #0a0b0d;
+  --color-accent: #e3a857; // amber gold
+  --color-accent-hover: #f0bc72;
+  --color-accent-text: #e9b46a;
+  --color-on-accent: #0a0b0d;
+  --color-card: #121418;
+  --color-muted: #1b1e23;
+  --color-muted-foreground: #a4aab2; // ≥4.5:1 on the glass panel even with the white model behind it
+  --color-border: rgb(255 255 255 / 0.08);
+  --color-rule: rgb(227 168 87 / 0.35); // gold hairline
+  --color-grid: rgb(255 255 255 / 0.03);
+  --color-model-bg: #0a0b0d;
+  --color-stage: #23272e; // lit floor behind the building
+  --color-stage-glow: rgb(255 226 180 / 0.1);
+  --color-glass: rgb(14 16 19 / 0.84); // no backdrop blur: it costs GPU time over the live 3D scene
+  --color-scrim: rgb(10 11 13 / 0.6);
+
+  --font-heading: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "Barlow", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: clamp(2.25rem, 1.6rem + 2.2vw, 3.5rem);
+  --text-3xl: clamp(3.25rem, 2rem + 5vw, 6.5rem);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 2px;
+  --shadow-card: none;
+
+  --duration-fast: 150ms;
+  --duration-base: 220ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --z-canvas: 0;
+  --z-content: 10;
+  --z-header: 50;
+  --z-menu: 60;
+
+  --header-height: 64px;
+  --header-height-compact: 54px; // once the page is scrolled
+  --content-width: 90vw;
+  --measure: 75ch; // max line length for text inside wide panels
+}

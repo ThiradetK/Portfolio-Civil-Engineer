@@ -1,65 +1,34 @@
-# Storytelling Portfolio
+# Thiradet Kawita — Civil Engineer Portfolio
 
-Premium scroll-driven portfolio built with Vite, React, Zustand, and GSAP ScrollTrigger.
+Single-page portfolio with a real BIM model (SketchUp, precast building) as a full-screen 3D background. The camera moves to a saved SketchUp view for each section.
 
 ## Stack
 
-- **Vite** + **React 19**
-- **Zustand** — single source of truth for all content
-- **GSAP** + **ScrollTrigger** — cinematic scroll animations
-- **SCSS Modules** — scoped, maintainable styles
-- No UI framework
+- Vite + React 19
+- Three.js (GLTFLoader + Meshopt)
+- SCSS modules
+- pnpm
 
 ## Getting started
 
 ```bash
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
+
+`pnpm build`, `pnpm lint` and `pnpm test` (Node's built-in test runner) are also available.
 
 ## Editing content
 
-All visible text lives in `src/data/`:
+All visible text lives in `src/data/` (`profile.js`, `experience.js`, `projects.js`, `skills.js`, `lessons.js`, `socials.js`). Components read from these files; do not hardcode copy.
 
-| File | Content |
-|------|---------|
-| `profile.js` | Name, bio, education, vision, goals |
-| `skills.js` | Skill categories & items |
-| `experience.js` | Work history / timeline |
-| `lessons.js` | Lessons flowchart nodes |
-| `projects.js` | Case studies |
-| `socials.js` | Links |
+## Updating the 3D model
 
-The Zustand store (`src/store/usePortfolioStore.js`) exposes this data. Components only read from the store — never hardcode copy.
+Source files live in `models-src/` (git-ignored, too large for the repo).
 
-## Structure
+1. In SketchUp, export glTF (SimLab) to `models-src/building.glb`.
+2. If tags changed, refresh the tag map with SketchUp:
+   `SketchUp.exe -RubyStartup scripts/dump-tags.rb "models-src/3D Model.skp"` → writes `models-src/tags.json`.
+3. Run `pnpm model`. It writes `public/models/building.glb` and stops with an error if the result is too heavy, the camera views are missing, or tag matching fails.
 
-```
-src/
-  components/     # Shared UI (SectionLabel, …)
-  sections/       # Hero, About, Skills, Experience, Lessons, Projects, Contact
-  animations/     # Ready for shared timeline helpers
-  hooks/          # useGSAP and other reusable hooks
-  store/          # Zustand store
-  data/           # Editable content
-  styles/         # Global SCSS
-  utils/          # Helpers (splitText, …)
-```
-
-## Story chapters
-
-1. **Who Am I** — Documentary-style intro (Hero + About)
-2. **Skills** — Tools grouped by purpose
-3. **Experience** — Animated timeline
-4. **Lessons** — Connected flowchart of growth
-5. **Projects** — Deep case studies
-6. **Contact** — Memorable close
-
-## Notes
-
-- Animations use `gsap.context` for automatic cleanup
-- ScrollTrigger is refreshed on mount
-- Dark, minimal, large-type aesthetic
-- Fully responsive
-
-Replace placeholder data in `src/data/` with your own story.
+Saved SketchUp scenes (Exterior 1–4, Section A-A/B-B, Stair, …) become the camera views.

@@ -1,0 +1,133 @@
+// Availability dot: a slow gold pulse, like a site beacon.
+.live {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--space-2);
+  border-radius: 50%;
+  background: var(--color-accent);
+  vertical-align: middle;
+  animation: beacon 2.2s var(--ease-out) infinite;
+}
+
+@keyframes beacon {
+  0% {
+    box-shadow: 0 0 0 0 rgb(227 168 87 / 0.55);
+  }
+
+  70%,
+  100% {
+    box-shadow: 0 0 0 10px rgb(227 168 87 / 0);
+  }
+}
+
+.links {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-5) 0;
+  list-style: none;
+
+  // Rows slide in one after another as the card arrives.
+  li {
+    transition: opacity 500ms var(--ease-out), transform 600ms var(--ease-out);
+
+    @for $i from 1 through 6 {
+      &:nth-child(#{$i}) {
+        transition-delay: #{300 + $i * 90}ms;
+      }
+    }
+
+    :global(.reveal:not(.is-in)) & {
+      opacity: 0;
+      transform: translateX(-20px);
+    }
+  }
+
+  a {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 56px;
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    color: var(--color-heading);
+    font-weight: 500;
+    text-decoration: none;
+    transition: border-color var(--duration-base) var(--ease-out), background-color var(--duration-base) var(--ease-out),
+      transform var(--duration-base) var(--ease-out), box-shadow var(--duration-base) var(--ease-out);
+
+    // Hover: the row slides right and a gold edge appears; press sinks it.
+    &:hover {
+      border-color: var(--color-rule);
+      background: var(--color-muted);
+      box-shadow: inset 3px 0 0 var(--color-accent);
+      transform: translateX(4px);
+    }
+
+    &:active {
+      transform: translateX(2px) scale(0.99);
+    }
+
+    > svg:first-child {
+      transition: transform var(--duration-base) cubic-bezier(0.34, 1.56, 0.64, 1), color var(--duration-base) var(--ease-out);
+    }
+
+    &:hover > svg:first-child {
+      color: var(--color-accent-text);
+      transform: scale(1.15);
+    }
+
+    > svg:last-child {
+      margin-left: auto;
+      color: var(--color-muted-foreground);
+      transition: transform var(--duration-base) var(--ease-out), color var(--duration-base) var(--ease-out);
+    }
+
+    &:hover > svg:last-child {
+      color: var(--color-accent-text);
+      transform: translate(3px, -3px);
+    }
+  }
+
+  span {
+    display: flex;
+    flex-direction: column;
+    overflow-wrap: anywhere;
+  }
+
+  small {
+    color: var(--color-muted-foreground);
+    font-size: var(--text-xs);
+    font-weight: 400;
+  }
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: var(--content-width);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-card) 85%, transparent);
+  color: var(--color-muted-foreground);
+  font-size: var(--text-sm);
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--color-foreground);
+    text-decoration: none;
+    background: linear-gradient(var(--color-accent), var(--color-accent)) left calc(50% + 0.75em) / 0 1px no-repeat;
+    transition: color var(--duration-base) var(--ease-out), background-size 350ms var(--ease-out);
+
+    // Underline draws in from the left on hover.
+    &:hover {
+      color: var(--color-heading);
+      background-size: 100% 1px;
+    }
+  }
+}

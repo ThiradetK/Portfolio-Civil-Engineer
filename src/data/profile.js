@@ -1,5 +1,11 @@
 export const profile = {
-  name: "Mr. Thiradet Kawita",
+  name: "Thiradet Kawita",
+  careerStartYear: 2019,
+  highlights: [
+    "Project controls for two concurrent petrochemical projects",
+    "Foundations built inside a live refinery",
+    "3D constructability reviews in SketchUp and Tekla",
+  ],
   title: "Civil Engineer | Project Engineer | Project Control",
   tagline: "From foundations to finished structures.",
   location: "Thailand",

@@ -1,8 +1,47 @@
+// Availability dot: a slow gold pulse, like a site beacon.
+.live {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--space-2);
+  border-radius: 50%;
+  background: var(--color-accent);
+  vertical-align: middle;
+  animation: beacon 2.2s var(--ease-out) infinite;
+}
+
+@keyframes beacon {
+  0% {
+    box-shadow: 0 0 0 0 rgb(227 168 87 / 0.55);
+  }
+
+  70%,
+  100% {
+    box-shadow: 0 0 0 10px rgb(227 168 87 / 0);
+  }
+}
+
 .links {
   display: grid;
   gap: var(--space-2);
   margin: var(--space-5) 0;
   list-style: none;
+
+  // Rows slide in one after another as the card arrives.
+  li {
+    transition: opacity 500ms var(--ease-out), transform 600ms var(--ease-out);
+
+    @for $i from 1 through 6 {
+      &:nth-child(#{$i}) {
+        transition-delay: #{300 + $i * 90}ms;
+      }
+    }
+
+    :global(.reveal:not(.is-in)) & {
+      opacity: 0;
+      transform: translateX(-20px);
+    }
+  }
 
   a {
     display: flex;

@@ -28,3 +28,14 @@ test("holds the last section's view after its centre", () => {
 test("empty input returns null", () => {
   assert.equal(scrollBlend([], 800), null);
 });
+
+test("a short last section still reaches its view at the bottom of the page", () => {
+  // Last section c is 300px tall and the page ends with it: at max scroll its centre (650)
+  // sits below the viewport middle (400), so without clamping t would stop short of 1.
+  const short = [
+    { id: "a", top: -1200, bottom: -200 },
+    { id: "b", top: -200, bottom: 500 },
+    { id: "c", top: 500, bottom: 800 },
+  ];
+  assert.deepEqual(scrollBlend(short, 800, 800), { from: "c", to: "c", t: 0 });
+});

@@ -6,6 +6,14 @@
 .title {
   margin-top: var(--space-1);
   font-size: var(--text-xl);
+  // Underline draws in under the title while the card is hovered.
+  background: linear-gradient(var(--color-accent), var(--color-accent)) left bottom / 0 2px no-repeat;
+  transition: background-size 500ms var(--ease-out);
+  width: fit-content;
+
+  .project:hover & {
+    background-size: 100% 2px;
+  }
 }
 
 .story {
@@ -24,6 +32,48 @@
 
   dd {
     margin: var(--space-1) 0 0;
+  }
+
+  // Problem → Approach → Outcome arrive in order, each with a gold rule drawing down its edge.
+  > div {
+    position: relative;
+    padding-left: var(--space-4);
+    transition: opacity 500ms var(--ease-out), transform 600ms var(--ease-out);
+
+    @for $i from 1 through 3 {
+      &:nth-child(#{$i}) {
+        transition-delay: #{350 + $i * 140}ms;
+      }
+    }
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 2px auto 2px 0;
+      width: 2px;
+      background: var(--color-rule);
+      transform-origin: top;
+      transition: transform 700ms var(--ease-out), background-color var(--duration-base) var(--ease-out);
+    }
+
+    @for $i from 1 through 3 {
+      &:nth-child(#{$i})::before {
+        transition-delay: #{450 + $i * 140}ms, 0ms;
+      }
+    }
+
+    :global(.reveal:not(.is-in)) & {
+      opacity: 0;
+      transform: translateX(-12px);
+    }
+
+    :global(.reveal:not(.is-in)) &::before {
+      transform: scaleY(0);
+    }
+
+    .project:hover &::before {
+      background: var(--color-accent);
+    }
   }
 }
 

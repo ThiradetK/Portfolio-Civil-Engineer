@@ -11,7 +11,10 @@ export default function Contact() {
       <div className="card">
         <p className="eyebrow">06 · Contact</p>
         <h2 id="contact-title" className="section-title">Build something that holds up.</h2>
-        <p className="lead">Open to project engineering, project controls and civil works roles.</p>
+        <p className="lead">
+          <span className={styles.live} aria-hidden="true" />
+          Open to project engineering, project controls and civil works roles.
+        </p>
         <ul className={styles.links}>
           {socials.map((social) => (
             <li key={social.id}>

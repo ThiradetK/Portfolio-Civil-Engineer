@@ -29,7 +29,8 @@ const readActiveSection = () => pickActiveSection(readRects(), window.innerHeigh
 
 // The camera pose for the current scroll position: a blend of the two nearest sections' views.
 const scrubCamera = (viewer) => {
-  const blend = scrollBlend(readRects(), window.innerHeight);
+  const pageBottom = document.documentElement.scrollHeight - window.scrollY;
+  const blend = scrollBlend(readRects(), window.innerHeight, pageBottom);
   if (!viewer || !blend) return null;
   viewer.scrubTo(viewForSection(blend.from).view, viewForSection(blend.to).view, blend.t);
   return blend;

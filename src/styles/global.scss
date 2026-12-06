@@ -113,25 +113,27 @@ svg {
   }
 }
 
+// Sections follow each other closely: a short window onto the model between panels, never so much
+// empty space that the page looks finished. Only the hero fills the first screen.
 .section {
-  min-height: 100svh;
-  padding: calc(var(--header-height) + var(--space-6)) var(--space-4) var(--space-8);
+  padding: clamp(var(--space-7), 9svh, var(--space-9)) var(--space-4);
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: var(--space-4);
 
+  &#top {
+    min-height: 100svh;
+    padding-top: calc(var(--header-height) + var(--space-6));
+  }
 
   @media (min-width: 1024px) {
     align-items: center;
     padding-inline: 5vw;
   }
 
-  // Mobile: each section opens on the model, then its panel scrolls up over it.
   @media (max-width: 1023px) {
-    &:not(#top) {
-      padding-top: 42svh;
-    }
+    padding-block: var(--space-7);
   }
 }
 

@@ -50,7 +50,7 @@ export default function SiteHeader({ active }) {
         aria-label={open ? "Close menu" : "Open menu"}
         onClick={() => setOpen((value) => !value)}
       >
-        <Icon name={open ? "close" : "menu"} size={22} />
+        <Icon key={open ? "close" : "menu"} name={open ? "close" : "menu"} size={22} />
       </button>
     </header>
   );

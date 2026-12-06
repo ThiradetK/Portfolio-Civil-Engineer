@@ -37,6 +37,17 @@
   min-height: 44px;
   margin-right: auto;
   text-decoration: none;
+
+  // Logo mark turns gold and tilts on hover, like a stamp being pressed.
+  &:hover .mark {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    transform: rotate(-8deg) scale(1.06);
+  }
+
+  &:active .mark {
+    transform: rotate(0) scale(0.94);
+  }
 }
 
 .mark {
@@ -50,6 +61,8 @@
   font-family: var(--font-heading);
   font-size: var(--text-sm);
   font-weight: 700;
+  transition: background-color var(--duration-base) var(--ease-out), color var(--duration-base) var(--ease-out),
+    transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .name {
@@ -64,6 +77,24 @@
   list-style: none;
 }
 
+// Links drop in one after another once the header has landed (and again each time the phone menu opens).
+.nav li {
+  animation: link-in 500ms var(--ease-out) both;
+
+  @for $i from 1 through 6 {
+    &:nth-child(#{$i}) {
+      animation-delay: #{250 + $i * 60}ms;
+    }
+  }
+}
+
+@keyframes link-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
 .nav a {
   position: relative;
   display: inline-flex;
@@ -75,11 +106,23 @@
   font-size: var(--text-sm);
   font-weight: 500;
   text-decoration: none;
-  transition: background-color var(--duration-base) var(--ease-out), color var(--duration-base) var(--ease-out);
+  transition: background-color var(--duration-base) var(--ease-out), color var(--duration-base) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
 
+  // Hover: the text lifts and a faint gold rule draws in from the left; press sinks it.
   &:hover {
     background: var(--color-muted);
     color: var(--color-heading);
+    transform: translateY(-1px);
+  }
+
+  &:hover::after {
+    transform: scaleX(1);
+    opacity: 0.5;
+  }
+
+  &:active {
+    transform: translateY(0) scale(0.96);
   }
 
   // Current section: an accent bar slides in under the link.
@@ -91,11 +134,13 @@
     border-radius: 2px;
     background: var(--color-accent);
     transform: scaleX(0);
-    transition: transform 350ms var(--ease-out);
+    transform-origin: left;
+    transition: transform 350ms var(--ease-out), opacity 350ms var(--ease-out);
   }
 
   &[aria-current]::after {
     transform: scaleX(1);
+    opacity: 1;
   }
 
   &[aria-current] {
@@ -111,6 +156,27 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-card);
+  transition: border-color var(--duration-base) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+
+  &:hover {
+    border-color: var(--color-accent);
+  }
+
+  &:active {
+    transform: scale(0.92);
+  }
+
+  // The icon is re-mounted on each toggle (key in SiteHeader.jsx), so menu ↔ close spins in.
+  svg {
+    animation: icon-in 300ms var(--ease-out);
+  }
+}
+
+@keyframes icon-in {
+  from {
+    opacity: 0;
+    transform: rotate(-90deg) scale(0.6);
+  }
 }
 
 @media (max-width: 767px) {
@@ -149,8 +215,25 @@
     transform: scaleY(0);
   }
 
-  .nav a[aria-current]::after {
+  .nav a[aria-current]::after,
+  .nav a:hover::after {
     transform: scaleY(1);
+  }
+
+  .nav a:hover {
+    transform: translateX(4px);
+  }
+
+  // Phone menu: items slide in from the left, one after another, each time it opens.
+  .nav li {
+    animation-name: link-slide;
+    animation-duration: 360ms;
+
+    @for $i from 1 through 6 {
+      &:nth-child(#{$i}) {
+        animation-delay: #{40 + $i * 45}ms;
+      }
+    }
   }
 
   .nav ul {
@@ -160,6 +243,13 @@
   .nav a {
     width: 100%;
     font-size: var(--text-base);
+  }
+}
+
+@keyframes link-slide {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
   }
 }
 

@@ -53,6 +53,11 @@ $ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   svg {
     animation: bob 1.6s ease-in-out 1.6s infinite;
   }
+
+  // Hover: the chevron drops faster, pointing where the click will glide.
+  &:hover svg {
+    animation: nudge-down 600ms var(--ease-out) infinite;
+  }
 }
 
 // ---- Scroll reveal: App adds .reveal, then .is-in when the element enters the viewport ----

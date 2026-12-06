@@ -72,9 +72,9 @@ export default function Hero() {
           </a>
         </div>
       </div>
-      <p className={styles.hint}>
+      <a className={styles.hint} href="#career">
         <Icon name="chevronDown" size={16} /> Scroll — the model follows each section
-      </p>
+      </a>
     </section>
   );
 }

@@ -18,18 +18,73 @@
   list-style: none;
 
   li {
+    position: relative;
     display: flex;
     justify-content: space-between;
     align-items: baseline;
     gap: var(--space-3);
-    padding: var(--space-2) 0;
+    padding: var(--space-2) var(--space-2);
     border-bottom: 1px solid var(--color-border);
+    transition: opacity 500ms var(--ease-out), transform 600ms var(--ease-out), background-color var(--duration-base) var(--ease-out);
+
+    // Rows slide in one after another as the card arrives.
+    @for $i from 1 through 8 {
+      &:nth-child(#{$i}) {
+        transition-delay: #{200 + $i * 60}ms, #{200 + $i * 60}ms, 0ms;
+      }
+    }
+
+    :global(.reveal:not(.is-in)) & {
+      opacity: 0;
+      transform: translateX(-14px);
+    }
+
+    // Level meter: a gold rule along the row fills to the skill's level.
+    &::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      bottom: -1px;
+      width: var(--meter, 50%);
+      height: 1px;
+      background: linear-gradient(90deg, var(--color-accent), color-mix(in srgb, var(--color-accent) 30%, transparent));
+      transform-origin: left;
+      transition: transform 900ms var(--ease-out) 500ms, box-shadow var(--duration-base) var(--ease-out);
+    }
+
+    :global(.reveal:not(.is-in)) &::after {
+      transform: scaleX(0);
+    }
+
+    &[data-level="expert"] {
+      --meter: 100%;
+    }
+
+    &[data-level="advanced"] {
+      --meter: 75%;
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        background: color-mix(in srgb, var(--color-accent) 7%, transparent);
+      }
+
+      &:hover::after {
+        box-shadow: 0 0 8px var(--color-accent);
+      }
+
+      &:hover .skill {
+        transform: translateX(4px);
+        color: var(--color-accent-text);
+      }
+    }
   }
 }
 
 .skill {
   color: var(--color-heading);
   font-weight: 500;
+  transition: transform var(--duration-base) var(--ease-out), color var(--duration-base) var(--ease-out);
 }
 
 .level {
@@ -48,4 +103,25 @@
   gap: var(--space-3);
   margin-top: var(--space-3);
   padding-left: var(--space-5);
+
+  li {
+    transition: opacity 500ms var(--ease-out), transform 600ms var(--ease-out);
+
+    @for $i from 1 through 8 {
+      &:nth-child(#{$i}) {
+        transition-delay: #{250 + $i * 90}ms;
+      }
+    }
+
+    :global(.reveal:not(.is-in)) & {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+
+  li::marker {
+    color: var(--color-accent-text);
+    font-family: var(--font-heading);
+    font-weight: 700;
+  }
 }

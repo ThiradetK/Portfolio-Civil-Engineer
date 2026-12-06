@@ -15,7 +15,7 @@ export default function Expertise() {
               <p className={styles.groupNote}>{category.description}</p>
               <ul className={styles.skills}>
                 {category.items.map((item) => (
-                  <li key={item.name}>
+                  <li key={item.name} data-level={item.level}>
                     <span className={styles.skill}>{item.name}</span>
                     <span className={styles.level} data-level={item.level}>{item.level}</span>
                   </li>

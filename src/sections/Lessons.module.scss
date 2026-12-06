@@ -1,16 +1,49 @@
 .steps {
+  position: relative;
   display: grid;
   gap: var(--space-3);
   margin-top: var(--space-5);
   list-style: none;
   counter-reset: step;
 
+  // A rule links the step numbers and draws downward as the card arrives: one process, start to finish.
+  &::before {
+    content: "";
+    position: absolute;
+    top: 6px;
+    bottom: 6px;
+    left: 15px;
+    width: 1px;
+    background: linear-gradient(var(--color-accent), color-mix(in srgb, var(--color-accent) 15%, transparent));
+    transform-origin: top;
+    transition: transform 1200ms var(--ease-out) 350ms;
+
+    :global(.reveal:not(.is-in)) & {
+      transform: scaleY(0);
+    }
+  }
+
   li {
     display: grid;
     grid-template-columns: 32px 1fr;
     column-gap: var(--space-3);
     counter-increment: step;
+    position: relative;
     transition: opacity 500ms var(--ease-out), transform 600ms var(--ease-out);
+
+    @media (hover: hover) {
+      // .is-in outranks the per-step reveal delays below, so hover responds at once.
+      :global(.is-in) &:hover {
+        transform: translateX(4px);
+        transition-delay: 0ms;
+      }
+
+      &:hover::before {
+        transform: scale(1.25);
+        background: var(--color-accent);
+        color: var(--color-on-accent);
+      }
+    }
 
     @for $i from 1 through 8 {
       &:nth-child(#{$i}) {
@@ -27,6 +60,13 @@
   li::before {
     content: counter(step, decimal-leading-zero);
     grid-row: span 2;
+    align-self: start;
+    justify-self: center;
+    padding: 0 4px;
+    border-radius: var(--radius-sm);
+    background: var(--color-card); // sits over the linking rule
+    transition: transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color var(--duration-base) var(--ease-out),
+      color var(--duration-base) var(--ease-out);
     color: var(--color-accent-text);
     font-family: var(--font-heading);
     font-size: var(--text-sm);

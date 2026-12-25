@@ -104,6 +104,7 @@ svg {
 // two sides (about 60% of the screen together) and leaves the middle open. Only panels take clicks;
 // everywhere else a drag turns the model.
 .site-main {
+  overflow-x: clip; // panels waiting at the side to slide in would widen the page
   pointer-events: none;
 
   // Above the canvas one by one: a z-index on .site-main itself would trap the hero name up here too.

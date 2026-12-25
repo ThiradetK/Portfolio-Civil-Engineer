@@ -16,7 +16,12 @@
     }
 
     .sliders {
-      grid-template-columns: repeat(2, minmax(0, 200px));
+      grid-template-columns: repeat(4, minmax(0, 170px));
+
+      @media (max-width: 1023px) {
+        grid-column: 1 / -1;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
     }
   }
 }
@@ -118,17 +123,24 @@
   }
 }
 
-.cutaway {
-  justify-self: start;
+.switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
 
-  // The layers icon flips over when the walls come off (and back).
-  svg {
-    transition: transform 500ms cubic-bezier(0.34, 1.56, 0.64, 1);
-  }
-
+.cutaway,
+.rain {
   &[aria-pressed="true"] {
     border-color: var(--color-accent);
     color: var(--color-accent-text);
+  }
+}
+
+.cutaway {
+  // The layers icon flips over when the walls come off (and back).
+  svg {
+    transition: transform 500ms cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
   // Outranks the shared .btn hover tilt so the icon stays flipped while hovered.

@@ -1,14 +1,16 @@
 import { useRef } from "react";
 import Icon from "./Icon";
 import { showcase } from "../data/showcase";
+import { TOP } from "../building/plan";
 import { clock } from "../scene/sun";
 import styles from "./ModelControls.module.scss";
 
 const DAY = { from: 5, to: 19 };
+const heightOf = (slice) => (slice >= TOP ? "No cut" : `${slice.toFixed(1)} m`);
 
-// Camera, exploded view, sun and layers. `controls` comes from useModelControls.
+// Camera, exploded view, X-ray, cut, sun, rain and layers. `controls` comes from useModelControls.
 export default function ModelControls({ controls, compact = false }) {
-  const { view, cutaway, explode, time, layers } = controls;
+  const { view, cutaway, explode, xray, slice, time, rain, layers } = controls;
   const viewButtons = useRef([]);
 
   const onViewKeyDown = (event, index) => {
@@ -16,7 +18,7 @@ export default function ModelControls({ controls, compact = false }) {
     if (!delta) return;
     event.preventDefault();
     const next = (index + delta + showcase.views.length) % showcase.views.length;
-    controls.chooseView(showcase.views[next].name);
+    controls.chooseView(showcase.views[next]);
     viewButtons.current[next]?.focus();
   };
 
@@ -32,7 +34,7 @@ export default function ModelControls({ controls, compact = false }) {
             aria-checked={view === item.name}
             tabIndex={view === item.name ? 0 : -1}
             className={styles.chip}
-            onClick={() => controls.chooseView(item.name)}
+            onClick={() => controls.chooseView(item)}
             onKeyDown={(event) => onViewKeyDown(event, index)}
           >
             {item.label}
@@ -45,6 +47,24 @@ export default function ModelControls({ controls, compact = false }) {
           <span>Pull apart</span>
           <output>{Math.round(explode * 100)}%</output>
           <input type="range" min="0" max="1" step="0.01" value={explode} onChange={(event) => controls.setExplode(Number(event.target.value))} />
+        </label>
+        <label className={styles.slider} style={{ "--fill": xray }}>
+          <span>X-ray</span>
+          <output>{Math.round(xray * 100)}%</output>
+          <input type="range" min="0" max="1" step="0.01" value={xray} onChange={(event) => controls.setXray(Number(event.target.value))} />
+        </label>
+        <label className={styles.slider} style={{ "--fill": slice / TOP }}>
+          <span>Cut through at</span>
+          <output>{heightOf(slice)}</output>
+          <input
+            type="range"
+            min="0"
+            max={TOP}
+            step="0.1"
+            value={slice}
+            aria-valuetext={heightOf(slice)}
+            onChange={(event) => controls.setSlice(Number(event.target.value))}
+          />
         </label>
         <label className={styles.slider} style={{ "--fill": (time - DAY.from) / (DAY.to - DAY.from) }}>
           <span>Time of day</span>
@@ -61,10 +81,16 @@ export default function ModelControls({ controls, compact = false }) {
         </label>
       </div>
 
-      <button type="button" className={`btn ${styles.cutaway}`} aria-pressed={cutaway} onClick={controls.toggleCutaway}>
-        <Icon name="layers" size={18} />
-        {cutaway ? "Put the walls back" : "Take the walls off"}
-      </button>
+      <div className={styles.switches}>
+        <button type="button" className={`btn ${styles.cutaway}`} aria-pressed={cutaway} onClick={controls.toggleCutaway}>
+          <Icon name="layers" size={18} />
+          Walls off
+        </button>
+        <button type="button" className={`btn ${styles.rain}`} aria-pressed={rain} onClick={controls.toggleRain}>
+          <Icon name="rain" size={18} />
+          Rain
+        </button>
+      </div>
 
       {!compact && (
         <fieldset className={styles.layers}>

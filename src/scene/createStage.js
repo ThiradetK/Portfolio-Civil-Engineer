@@ -1,19 +1,21 @@
-// The 3D stage behind the page: loads the building and draws a frame only while something moves.
+// The 3D stage behind the page: builds the building, brings the site to life and draws it.
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { model } from "../building/load.js";
+import { TOP } from "../building/plan.js";
+import { TOUR, createTour } from "../building/tour.js";
 import {
-  buildingMaterial, createGroupUniforms, createUniforms, floorMaterial, lineMaterial, pickMaterial, shadowMaterial,
+  GHOSTS, buildingMaterial, castsShadow, createGroupUniforms, createUniforms, floorMaterial, ghostMaterial, hiddenByXray,
+  lineMaterial, pickMaterial, setStill, shadowMaterial, steelMaterial,
 } from "./buildingMaterials.js";
-import { createTween } from "./cameraTween.js";
 import { easeInOutCubic } from "./easing.js";
-import { middle, moveFor, stagger } from "./explode.js";
+import { middle, stagger } from "./explode.js";
+import { createLife } from "./life.js";
 import { ORBIT_VIEWS, blendOrbit, orbitParamsOf, orbitPose } from "./orbitViews.js";
+import { leafTexture, screensTexture, surfaceTexture } from "./pictures.js";
 import { STOPS, orbitOfStop } from "./stops.js";
 import { lightAt } from "./sun.js";
 
-const MODEL_URL = "/models/building.glb";
 const TWEEN_MS = 1200;
 const DRAW_MS = 1500; // the line drawing
 const BUILD_MS = 3200; // the scan line that turns it into the finished building
@@ -25,14 +27,20 @@ const BASE_FOV = 35;
 const FIT_ASPECT = 1.15; // keep the horizontal field at least as wide as at this aspect
 const STAGE = 0.55; // desktop: the building is centred and sized to about the middle 55% of the screen width
 // Damping time constants in seconds (higher = silkier, laggier).
-const TAU = { camera: 0.16, turn: 0.35, orbit: 0.09, time: 0.3, cut: 0.4, explode: 0.4, look: 0.25, tint: 0.12 };
+const TAU = { camera: 0.16, turn: 0.35, orbit: 0.09, time: 0.3, cut: 0.4, explode: 0.4, look: 0.25, tint: 0.12, xray: 0.45, slice: 0.4, wet: 0.9, tour: 0.28 };
 const THROW = 0.35; // seconds of release velocity the model keeps turning for (inertia)
 const LIFT = 0.035; // how high the building floats while turning, as a fraction of its radius
 const LOOK = { yaw: 0.07, pitch: 0.035 }; // how far the view leans towards the mouse (radians)
-const ZOOM = { near: 0.7, far: 3.2 }; // model radii
+const ZOOM = { near: 0.7, far: 3.8 }; // model radii
 const PANELS = 0.31; // share of the width each side panel of the BIM section takes, margin included
 const FLAG = 190; // px a label needs to its right; closer to the edge it opens to the left
+const FRAME_BUDGET = 11; // milliseconds for one drawing of the opening view; the heaviest views take half as long again
 const SLOW_FRAME = 1 / 38; // seconds; steadily slower than this and the picture gives up some sharpness
+
+const TOUR_FOV = 62; // wider indoors
+const TOUR_ENTER_MS = 2200;
+const NEAR = { page: 0.5, tour: 0.06 };
+const EXPOSURE = { page: 1.1, tour: 0.9 };
 
 const damp = (dt, tau) => 1 - Math.exp(-dt / tau);
 
@@ -43,7 +51,7 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < DESKTOP_MIN ? 1.5 : 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = EXPOSURE.page;
   renderer.setClearColor(0x000000, 0); // transparent: the sky and the name show behind the building
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -58,17 +66,31 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
   const rim = new THREE.DirectionalLight(0xbcd0ff, 0.9);
   scene.add(sky, rim, rim.target);
 
-  const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.5, 600);
+  const camera = new THREE.PerspectiveCamera(BASE_FOV, 1, NEAR.page, 600);
   const base = { position: new THREE.Vector3(60, 30, 60), quaternion: new THREE.Quaternion() }; // camera before the mouse lean
   const pivot = new THREE.Group(); // turntable under the building, centred on it
   const sun = new THREE.DirectionalLight(0xffffff, 0);
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(window.innerWidth < DESKTOP_MIN ? 1024 : 2048);
-  sun.shadow.normalBias = 0.06;
+  sun.shadow.normalBias = 0.05;
   sun.shadow.bias = -0.0004;
   sun.shadow.radius = 3;
   pivot.add(sun, sun.target); // the sun belongs to the site, so it turns with it
   scene.add(pivot);
+
+  if (import.meta.env.DEV) {
+    window.__three = {
+      renderer, scene, camera, THREE,
+      // Run frames by hand: a browser that is not in front draws only a few a second.
+      step(frames = 60, ms = 33) {
+        for (let i = 0; i < frames; i++) {
+          cancelAnimationFrame(raf);
+          frame(lastFrame + ms);
+        }
+        lastFrame = 0;
+      },
+    };
+  }
 
   const uniforms = createUniforms();
   uniforms.uRadius = { value: 1 };
@@ -82,7 +104,13 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
   let raf = 0;
   let lastFrame = 0;
   let slowFrames = 0;
-  let views = {};
+  let shadowsDue = false;
+  let evenFrame = false;
+  let weak = false; // this device cannot keep up: idle moments run at half the frame rate
+  let skipped = false;
+  let clockwork = 0; // seconds the site has been alive
+  let life = null;
+  let body = null; // { min, max } of the building itself, for the X-ray's line
   let elements = [];
   let moves = [];
   const centre = new THREE.Vector3();
@@ -95,11 +123,13 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
   let zoomable = false;
   let inspecting = false; // name the element under the mouse
   let lift = 0;
+  let tourWatch = null; // told every frame where the walk is
+  let tour = null; // { t, goal, playing, start, from, yaw, pitch } while walking through the building
   let pick = null; // { x, y } pointer position still to look up
   let lookingUp = false;
   let labels = []; // [{ el, element }] page labels pinned to building elements
   const orbitLeft = { yaw: 0, pitch: 0 }; // drag/keys/throw still to apply, eased out over frames
-  const now = { turn: 0, time: STOPS.top.time, explode: 0, yaw: 0, pitch: 0 };
+  const now = { turn: 0, time: STOPS.top.time, explode: 0, xray: 0, slice: TOP, wet: 0, indoors: 0, covered: 0, yaw: 0, pitch: 0 };
   const goal = { ...now };
   const cutBy = { scroll: 0, layers: {} }; // walls peeled off by the page; whole layers switched off
 
@@ -124,27 +154,40 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
     return true;
   };
 
+  const path = createTour(TOUR);
   const applyLight = () => {
     const light = lightAt(now.time);
+    const rain = 1 - 0.8 * now.wet;
     sun.position.fromArray(light.direction).multiplyScalar(radius * 2.4);
-    sun.intensity = light.sun;
+    sun.intensity = light.sun * rain;
     sun.color.setRGB(...light.sunColor);
-    sky.intensity = light.sky;
+    sky.intensity = light.sky * (1 - 0.25 * now.wet);
     sky.color.setRGB(...light.skyColor);
-    scene.environmentIntensity = 0.18 + 0.27 * light.day;
-    uniforms.uLamps.value = light.lamps;
+    // Walking inside, the walls keep most of the sky out.
+    const open = 1 - 0.45 * now.indoors;
+    sky.intensity *= open;
+    scene.environmentIntensity = (0.2 + 0.3 * light.day) * (1 - 0.35 * now.wet) * open;
+    uniforms.uAmbient.value.setScalar(scene.environmentIntensity);
+    uniforms.uLamps.value = Math.max(light.lamps, 0.55 * now.wet);
+    // The fins on each face close as the sun comes round to it and open as it leaves.
+    const around = Math.atan2(light.direction[0], light.direction[2]);
+    uniforms.uFins.value.set(Math.max(Math.cos(around), 0), Math.max(Math.sin(around), 0)).multiplyScalar(1.05 * light.day);
     onLight?.(now.time, light);
   };
 
   const frame = (time) => {
     raf = 0;
     if (disposed) return;
-    const dt = Math.min((time - (lastFrame || time)) / 1000, 0.1);
+    const took = (time - (lastFrame || time)) / 1000;
+    const dt = Math.min(took, 0.1);
     lastFrame = time;
     let moving = false;
     let shadows = false;
 
-    if (tween) {
+    if (tour) {
+      walk(time, dt);
+      moving = true;
+    } else if (tween) {
       const { pose, done } = tween.sample(time);
       base.position.copy(pose.position);
       base.quaternion.copy(pose.quaternion);
@@ -196,6 +239,31 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
         uniforms.uExplode.value = now.explode;
         moving = shadows = true;
       }
+      if (settle("slice", dt, TAU.slice, 5e-3)) {
+        uniforms.uSlice.value = now.slice;
+        moving = shadows = true;
+      }
+      if (settle("wet", dt, TAU.wet, 2e-3)) {
+        uniforms.uWet.value = now.wet;
+        applyLight();
+        moving = true;
+      }
+      if (settle("indoors", dt, TAU.xray, 2e-3)) {
+        uniforms.uInside.value = now.indoors;
+        renderer.toneMappingExposure = EXPOSURE.page + (EXPOSURE.tour - EXPOSURE.page) * now.indoors;
+        applyLight();
+        setLens();
+        moving = true;
+      }
+      if (settle("covered", dt, TAU.look, 0.5)) {
+        setLens();
+        moving = true;
+      }
+      if (settle("xray", dt, TAU.xray, 1e-3)) {
+        uniforms.uXray.value = now.xray;
+        seeThrough.forEach((mesh) => { mesh.visible = now.xray > 0; });
+        moving = true;
+      }
       for (const [name, group] of Object.entries(groups)) {
         if (settleUniform(group.uniforms.uCut, cutGoal(name), dt, TAU.cut)) {
           const shown = group.uniforms.uCut.value < 1;
@@ -210,22 +278,38 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
     if (settle("pitch", dt, TAU.look, 1e-5)) moving = true;
 
     placeCamera();
-    if (shadows) renderer.shadowMap.needsUpdate = true;
-    renderer.render(scene, camera);
+    if (loaded) {
+      rest(stillReady && !intro && !now.xray && now.slice === TOP && Object.values(groups).every((group) => !group.uniforms.uCut.value));
+      clockwork += dt;
+      uniforms.uTime.value = clockwork;
+      life.update(clockwork, dt);
+      if (now.xray > 0) aimXray();
+    }
+    // Moving shadows are drawn anew every other frame: nobody sees it, and it saves a pass over the model.
+    shadowsDue ||= shadows;
+    evenFrame = !evenFrame;
+    if (shadowsDue && evenFrame) {
+      renderer.shadowMap.needsUpdate = true;
+      shadowsDue = false;
+    }
+    // The site never stands still, but a weak device may take every other frame while nothing else moves.
+    skipped = weak && !moving && !pick && !skipped;
+    if (!skipped) renderer.render(scene, camera);
     if (labels.length) placeLabels();
     if (pick && !lookingUp) lookUp();
     if (import.meta.env.DEV) window.__viewerFrames = (window.__viewerFrames ?? 0) + 1;
 
     // Weak graphics: trade sharpness for smoothness, one step at a time.
-    if (dt > SLOW_FRAME && dt < 0.1 && !intro) slowFrames++;
+    if (took > SLOW_FRAME && took < 0.4 && !intro) slowFrames++;
     else if (slowFrames) slowFrames--;
+    if (slowFrames > 20 && renderer.getPixelRatio() <= 0.8) weak = true;
     if (slowFrames > 20 && renderer.getPixelRatio() > 0.8) {
       slowFrames = 0;
       renderer.setPixelRatio(Math.max(renderer.getPixelRatio() * 0.8, 0.8));
       setSize();
     }
     // Continue straight to the next frame: invalidate() would reset dt to 0 and stall every ease.
-    if (moving && !raf && !document.hidden) raf = requestAnimationFrame(frame);
+    if ((moving || loaded) && !raf && !document.hidden) raf = requestAnimationFrame(frame);
   };
   const invalidate = () => {
     if (disposed || document.hidden || raf) return;
@@ -239,28 +323,101 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
   const placeCamera = () => {
     right.set(1, 0, 0).applyQuaternion(base.quaternion);
     swing.setFromAxisAngle(UP, now.yaw).multiply(tilt.setFromAxisAngle(right, now.pitch));
-    camera.position.copy(base.position).sub(centre).applyQuaternion(swing).add(centre);
+    // Indoors the head turns; outside the whole view swings round the building.
+    if (tour) camera.position.copy(base.position);
+    else camera.position.copy(base.position).sub(centre).applyQuaternion(swing).add(centre);
     camera.quaternion.copy(swing).multiply(base.quaternion);
     rim.target.position.copy(centre);
     rim.position.set(-0.5, 0.55, -1).applyQuaternion(camera.quaternion).multiplyScalar(radius * 2).add(centre);
   };
 
-  const setSize = () => {
-    const w = width(), h = height();
-    renderer.setSize(w, h, false);
+  const setLens = () => {
+    // Controls over the bottom of the canvas: the view is composed for what they leave free.
+    const w = width(), h = height() - now.covered;
     camera.aspect = w / h;
+    camera.setViewOffset(w, h, 0, 0, w, height());
     // Fit the building to its stage (centre 55% on desktop, full width on mobile); a narrow stage
     // widens the vertical FOV so the building still fits side to side.
     const stageAspect = (w >= DESKTOP_MIN ? w * STAGE : w) / h;
     const halfTan = Math.tan(THREE.MathUtils.degToRad(BASE_FOV / 2)) * Math.max(1, FIT_ASPECT / stageAspect);
-    camera.fov = Math.min(THREE.MathUtils.radToDeg(2 * Math.atan(halfTan)), 58);
+    const fit = Math.min(THREE.MathUtils.radToDeg(2 * Math.atan(halfTan)), 58);
+    camera.fov = fit + (TOUR_FOV + (w < h ? 14 : 0) - fit) * now.indoors;
+    camera.near = tour || now.indoors > 0.02 ? NEAR.tour : NEAR.page;
     camera.updateProjectionMatrix();
+    uniforms.uRatio.value = renderer.getPixelRatio();
+    uniforms.uPixel.value = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / (h * renderer.getPixelRatio());
+  };
+  const setSize = () => {
+    renderer.setSize(width(), height(), false);
+    setLens();
     // Resizing empties the canvas: refill it before the browser paints, or the building blinks.
     if (loaded) {
       placeCamera();
       renderer.render(scene, camera);
       if (labels.length) placeLabels();
     }
+  };
+
+  // With nothing scanned, sliced or seen through, the simpler shaders do and what is underground stays out.
+  let resting = false;
+  const rest = (still) => {
+    if (still === resting) return;
+    resting = still;
+    for (const [name, group] of Object.entries(groups)) {
+      group.materials.forEach((material) => setStill(material, still));
+      if (name === "ground") group.meshes.forEach((mesh) => { mesh.visible = !still && group.uniforms.uCut.value < 1; });
+    }
+  };
+
+  // The X-ray's line sweeps from the building's right edge to its left, wherever they are on screen.
+  const corner = new THREE.Vector3();
+  const aimXray = () => {
+    let left = Infinity, right = -Infinity;
+    pivot.updateMatrixWorld();
+    for (let i = 0; i < 8; i++) {
+      corner.set(...[0, 1, 2].map((k) => ((i >> k) & 1 ? body.max[k] : body.min[k]))).sub(centre);
+      pivot.localToWorld(corner).applyMatrix4(camera.matrixWorldInverse);
+      if (corner.z > -camera.near) { // a corner behind the camera: use the whole screen
+        left = 0;
+        right = width();
+        break;
+      }
+      const x = (corner.applyMatrix4(camera.projectionMatrix).x * 0.5 + 0.5) * width();
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+    }
+    const room = 24; // px clear of the building at either end
+    left += (Math.min(left, 0) - left) * Math.max(now.xray * 2 - 1, 0); // past halfway it heads for the edge of the screen
+    const x = right + room - (right - left + 2 * room) * now.xray;
+    uniforms.uXrayX.value = x * renderer.getPixelRatio();
+  };
+
+  // ---- Walking through the building ----
+  const eye = new THREE.Vector3(), aim = new THREE.Vector3(), facing = new THREE.Quaternion(), facingMatrix = new THREE.Matrix4();
+  const inWorld = (target, [x, y, z]) => pivot.localToWorld(target.set(x, y, z).sub(centre));
+  const walk = (time, dt) => {
+    if (tour.playing) {
+      tour.goal = Math.min(tour.goal + dt / path.seconds, 1);
+      if (tour.goal >= 1) tour.playing = false;
+    }
+    tour.t += (tour.goal - tour.t) * damp(dt, TAU.tour);
+    // Looking round with the mouse holds while standing still and eases back once the walk goes on.
+    if (tour.playing && !drag) {
+      tour.yaw -= tour.yaw * damp(dt, 1.4);
+      tour.pitch -= tour.pitch * damp(dt, 1.4);
+    }
+    tour.lookYaw += (tour.yaw - tour.lookYaw) * damp(dt, TAU.orbit);
+    tour.lookPitch += (tour.pitch - tour.lookPitch) * damp(dt, TAU.orbit);
+    const at = path.at(tour.t);
+    pivot.updateMatrixWorld();
+    inWorld(eye, at.eye);
+    inWorld(aim, at.look);
+    facing.setFromRotationMatrix(facingMatrix.lookAt(eye, aim, UP));
+    facing.premultiply(tilt.setFromAxisAngle(UP, tour.lookYaw)).multiply(tilt.setFromAxisAngle(right.set(1, 0, 0), tour.lookPitch));
+    const k = easeInOutCubic(Math.min((time - tour.start) / TOUR_ENTER_MS, 1));
+    base.position.lerpVectors(tour.from.position, eye, k);
+    base.quaternion.slerpQuaternions(tour.from.quaternion, facing, k);
+    tourWatch?.({ t: tour.t, room: at.room, playing: tour.playing });
   };
 
   // ---- Labels pinned to elements, and the element under the pointer ----
@@ -293,7 +450,8 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
     lookingUp = true;
     pickCamera.copy(camera);
     pickCamera.layers.set(1);
-    pickCamera.setViewOffset(width(), height(), x, y, 1, 1);
+    pickCamera.setViewOffset(width(), height() - now.covered, x, y, 1, 1);
+    picking.uniforms.uThrough.value = now.xray > 0 && x * renderer.getPixelRatio() > uniforms.uXrayX.value;
     const shadowUpdate = renderer.shadowMap.needsUpdate;
     renderer.shadowMap.needsUpdate = false;
     scene.overrideMaterial = picking;
@@ -320,10 +478,6 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
   };
 
   // ---- Camera ----
-  const poseOf = (name) => {
-    const v = views[name];
-    return v && { position: new THREE.Vector3().fromArray(v.position), quaternion: new THREE.Quaternion().fromArray(v.quaternion) };
-  };
   const poseOfOrbit = (params) => {
     const pose = orbitPose(centre, radius, params);
     return { position: new THREE.Vector3().fromArray(pose.position), quaternion: new THREE.Quaternion().fromArray(pose.quaternion) };
@@ -372,6 +526,13 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
     invalidate();
   };
 
+  // Going along the walk by hand stops it walking by itself.
+  const scrub = (t) => {
+    if (!tour) return;
+    tour.playing = false;
+    tour.goal = Math.min(Math.max(t, 0), 1);
+  };
+
   // ---- Input ----
   const onPointerDown = (event) => {
     if (!interactive || (event.pointerType === "mouse" && event.button !== 0)) return;
@@ -406,6 +567,11 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
     drag.x = event.clientX;
     drag.y = event.clientY;
     // On the page a finger moving up or down scrolls, so touch only turns the model sideways there.
+    if (tour) { // look around
+      tour.yaw += dx * 0.004;
+      tour.pitch = THREE.MathUtils.clamp(tour.pitch + dy * 0.003, -1, 1);
+      return;
+    }
     const yaw = -dx * 0.005, pitch = drag.type === "mouse" || zoomable ? -dy * 0.004 : 0;
     const time = performance.now();
     drag.moves = drag.moves.filter((m) => time - m.t < 100).concat({ t: time, yaw, pitch });
@@ -432,12 +598,24 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
     showPick(-1);
   };
   const onWheel = (event) => {
+    if (tour) {
+      event.preventDefault();
+      scrub(tour.goal + event.deltaY * 0.00009);
+      return;
+    }
     if (!zoomable) return;
     event.preventDefault();
     zoom(Math.exp(event.deltaY * 0.0012));
   };
   const onKeyDown = (event) => {
     if (!interactive) return;
+    if (tour) {
+      const stride = { ArrowUp: 0.012, ArrowRight: 0.012, ArrowDown: -0.012, ArrowLeft: -0.012 }[event.key];
+      if (!stride) return;
+      event.preventDefault();
+      scrub(tour.goal + stride);
+      return;
+    }
     const step = { ArrowLeft: [0.12, 0], ArrowRight: [-0.12, 0], ArrowUp: [0, 0.08], ArrowDown: [0, -0.08] }[event.key];
     const scale = { "+": 0.88, "=": 0.88, "-": 1.14 }[event.key];
     if (step) nudge(step[0], step[1]);
@@ -477,162 +655,210 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
   resizeObserver.observe(host);
 
   // ---- Model ----
-  // Positions and normals in plain model metres, so shaders can reason in heights and offsets.
-  const flatGeometry = (mesh, toModel) => {
-    const source = mesh.geometry;
-    const count = source.attributes.position.count;
+  const textures = [];
+  const seeThrough = []; // ghost concrete and reinforcement: only drawn while the X-ray is on
+  const geometryOf = (part) => {
     const geometry = new THREE.BufferGeometry();
-    const normalMatrix = new THREE.Matrix3().getNormalMatrix(toModel);
-    const position = new Float32Array(count * 3), normal = new Float32Array(count * 3);
-    const move = new Float32Array(count * 4), element = new Float32Array(count * 2);
-    const v = new THREE.Vector3();
-    for (let i = 0; i < count; i++) {
-      v.fromBufferAttribute(source.attributes.position, i).applyMatrix4(toModel).toArray(position, i * 3);
-      if (source.attributes.normal) v.fromBufferAttribute(source.attributes.normal, i).applyMatrix3(normalMatrix).normalize().toArray(normal, i * 3);
-      const id = Math.round(source.attributes._element?.getX(i) ?? 0);
-      const entry = moves[id];
-      if (!entry) continue;
-      move.set(entry.move, i * 4);
-      move[i * 4 + 3] = entry.order;
-      element[i * 2] = id;
-      element[i * 2 + 1] = entry.lamp;
-    }
-    geometry.setAttribute("position", new THREE.BufferAttribute(position, 3));
-    geometry.setAttribute("normal", new THREE.BufferAttribute(normal, 3));
-    if (source.attributes.uv) geometry.setAttribute("uv", source.attributes.uv);
-    geometry.setAttribute("aMove", new THREE.BufferAttribute(move, 4));
-    geometry.setAttribute("aElement", new THREE.BufferAttribute(element, 2));
-    const index = source.index.clone();
-    if (toModel.determinant() < 0) { // mirrored parts: turn their triangles the right way round again
-      for (let i = 0; i < index.count; i += 3) {
-        const a = index.getX(i);
-        index.setX(i, index.getX(i + 1));
-        index.setX(i + 1, a);
-      }
-    }
-    geometry.setIndex(index);
-    if (!source.attributes.normal) geometry.computeVertexNormals();
+    geometry.setAttribute("position", new THREE.BufferAttribute(part.position, 3));
+    geometry.setAttribute("normal", new THREE.BufferAttribute(part.normal, 4, true));
+    geometry.setAttribute("uv", new THREE.BufferAttribute(part.uv, 2));
+    geometry.setAttribute("aTint", new THREE.BufferAttribute(part.tint, 4, true));
+    geometry.setAttribute("aElement", new THREE.BufferAttribute(part.element, 2));
+    geometry.setAttribute("aMove", new THREE.BufferAttribute(part.move ?? new Float32Array(part.position.length / 3 * 4), 4));
+    geometry.setIndex(new THREE.BufferAttribute(part.index, 1));
     return geometry;
   };
 
-  const build = (gltf) => {
-    const model = gltf.scene;
-    views = { ...model.userData.views };
-    elements = model.userData.elements ?? [];
-    model.updateMatrixWorld(true);
+  const build = (parts) => {
+    ({ elements, moves } = parts);
+    const surfaces = Object.fromEntries(parts.surfaces.map((surface) => [surface.name, { metres: surface.metres, texture: surfaceTexture(surface) }]));
+    const pictures = { screens: screensTexture(), leaf: leafTexture() };
+    textures.push(...Object.values(surfaces).map(({ texture }) => texture), ...Object.values(pictures));
 
-    const body = elements.filter((e) => ["frame", "slab", "envelope", "roof"].includes(e.category));
-    const plan = body.reduce(
+    const solid = elements.filter((e) => ["frame", "slab", "envelope", "facade", "core"].includes(e.layer));
+    body = solid.reduce(
       (box, e) => ({ min: box.min.map((v, i) => Math.min(v, e.min[i])), max: box.max.map((v, i) => Math.max(v, e.max[i])) }),
       { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] },
     );
-    moves = elements.map((e, id) => {
-      const lead = elements[e.host] ?? e; // windows leave with their wall panel
-      const glazed = /Windows|Facade glass|Layer0/.test(e.tag);
-      // Offices: most windows lit, a few dark, none quite the same.
-      const lamp = glazed ? (Math.abs(Math.sin(id * 12.9898) * 43758.5453) % 1) : 0;
-      return { ...moveFor(lead, plan), lamp: lamp < 0.2 ? 0 : 0.35 + 0.65 * lamp };
-    });
-
-    centre.fromArray(middle(plan));
-    const bounds = new THREE.Box3().setFromObject(model);
-    radius = bounds.getBoundingSphere(new THREE.Sphere()).radius;
+    body.min[1] = 0;
+    centre.fromArray(middle(body));
+    radius = Math.hypot(...body.max.map((v, i) => (v - body.min[i]) / 2));
     uniforms.uCentre.value.copy(centre);
     uniforms.uRadius.value = radius;
-    for (const [name, params] of Object.entries(ORBIT_VIEWS)) views[name] = orbitPose(centre, radius, params);
 
-    const body3d = new THREE.Group();
-    body3d.position.copy(centre).negate();
-    for (const source of model.children) {
-      const name = source.name;
-      const own = { ...uniforms, ...createGroupUniforms() };
-      const group = { meshes: [], uniforms: own, hot: false, dim: false };
-      groups[name] = group;
-      const site = name === "site";
-      const shade = shadowMaterial(own, { site });
-      const copies = new Map();
-      source.traverse((obj) => {
-        if (!obj.isMesh) return;
-        const lit = !site && /glass/i.test(obj.material.name);
-        if (!copies.has(obj.material)) copies.set(obj.material, buildingMaterial(obj.material, own, { site, lit }));
-        const mesh = new THREE.Mesh(flatGeometry(obj, obj.matrixWorld), copies.get(obj.material));
-        const seeThrough = mesh.material.transparent;
-        const triangles = mesh.geometry.index.count / 3;
-        mesh.castShadow = !seeThrough && triangles < 10000;
-        mesh.receiveShadow = true;
-        mesh.customDepthMaterial = shade;
-        if (!site) mesh.layers.enable(1); // can be pointed at
-        // Elements move in the shader, so the boxes three.js would cull by are wrong.
-        mesh.frustumCulled = false;
-        group.meshes.push(mesh);
-        body3d.add(mesh);
-        // Edges of the building itself; bought-in parts are too fine to read as lines.
-        if (!site && !seeThrough && triangles < 7000 && name !== "services") {
-          const lines = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 30), lineMaterial(own));
-          lines.frustumCulled = false;
-          body3d.add(lines);
-        }
-      });
+    const site = new THREE.Group();
+    site.position.copy(centre).negate();
+    const groupOf = (name) => (groups[name] ??= { meshes: [], materials: [], uniforms: { ...uniforms, ...createGroupUniforms(name) }, hot: false, dim: false });
+    const add = (group, mesh) => {
+      mesh.frustumCulled = false; // shapes move in the shader, so the boxes three.js would cull by are wrong
+      group.meshes.push(mesh);
+      site.add(mesh);
+      return mesh;
+    };
+    for (const part of parts.meshes) {
+      const { layer, material: kind } = part;
+      const group = groupOf(layer);
+      const options = { kind, layer, surfaces, pictures };
+      const mesh = add(group, new THREE.Mesh(geometryOf(part), buildingMaterial(group.uniforms, options)));
+      group.materials.push(mesh.material);
+      // Rooms are lit in the shader; their furniture would only cost time in the shadow pass.
+      mesh.castShadow = castsShadow(kind) && !["interior", "ground"].includes(layer);
+      mesh.receiveShadow = true;
+      mesh.customDepthMaterial = shadowMaterial(group.uniforms, options);
+      if (layer !== "site") mesh.layers.enable(1); // can be pointed at
+      mesh.onBeforeRender = (_r, _s, _c, _g, material) => {
+        if (material !== picking) return;
+        picking.uniforms.uHidden.value = hiddenByXray(layer);
+        picking.uniformsNeedUpdate = true;
+      };
+      if (!GHOSTS.includes(layer) || kind === "leaf") continue;
+      const ghost = new THREE.Mesh(mesh.geometry, ghostMaterial(group.uniforms));
+      ghost.frustumCulled = false;
+      ghost.visible = false;
+      ghost.renderOrder = 2;
+      seeThrough.push(ghost);
+      site.add(ghost);
     }
-    pivot.position.copy(centre);
-    pivot.add(body3d);
+    for (const { layer, count, from, to, bar, move } of parts.steel) {
+      const rod = new THREE.CylinderGeometry(1, 1, 1, 4, 1, true).translate(0, 0.5, 0);
+      const bars = new THREE.InstancedBufferGeometry();
+      bars.setAttribute("position", rod.attributes.position);
+      bars.setIndex(rod.index);
+      for (const [name, data, size] of [["aFrom", from, 3], ["aTo", to, 3], ["aBar", bar, 2], ["aMove", move, 4]]) {
+        bars.setAttribute(name, new THREE.InstancedBufferAttribute(data, size));
+      }
+      bars.instanceCount = count;
+      const mesh = new THREE.Mesh(bars, steelMaterial(groupOf(layer).uniforms));
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      mesh.renderOrder = 1;
+      seeThrough.push(mesh);
+      site.add(mesh);
+    }
+    for (const { layer, position } of parts.edges) {
+      const lines = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(position, 3)), lineMaterial(groupOf(layer).uniforms));
+      lines.frustumCulled = false;
+      site.add(lines);
+    }
 
-    const reach = radius * 1.15;
-    Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: radius, far: radius * 4 });
+    life = createLife({
+      uniforms: groupOf("life").uniforms,
+      meshOf(part, { count, walker = false, gait, layer = "life" }) {
+        const group = groupOf(layer), geometry = geometryOf(part);
+        if (gait) geometry.setAttribute("aGait", gait);
+        const mesh = new THREE.InstancedMesh(geometry, buildingMaterial(group.uniforms, { kind: part.material, layer, walker, surfaces, pictures }), count);
+        mesh.setColorAt(0, new THREE.Color(1, 1, 1)); // every instance can be painted
+        mesh.frustumCulled = false;
+        mesh.receiveShadow = true;
+        group.meshes.push(mesh);
+        group.materials.push(mesh.material);
+        return mesh;
+      },
+    });
+    site.add(life.root);
+
+    pivot.position.copy(centre);
+    pivot.add(site);
+
+    const reach = radius * 1.55;
+    Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: radius * 0.5, far: radius * 4.4 });
     sun.shadow.camera.updateProjectionMatrix();
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(radius * 12, radius * 12).rotateX(-Math.PI / 2), floorMaterial(uniforms));
-    floor.position.set(centre.x, bounds.min.y - 0.05, centre.z);
+    floor.position.set(centre.x, -0.36, centre.z);
     floor.renderOrder = -1;
     scene.add(floor);
     applyLight();
   };
 
-  const load = () => {
-    const loader = new GLTFLoader();
-    loader.setMeshoptDecoder(MeshoptDecoder);
-    loader.load(
-      MODEL_URL,
-      async (gltf) => {
-        if (disposed) return;
-        build(gltf);
-        const first = poseOfOrbit(ORBIT_VIEWS.Intro);
-        base.position.copy(first.position);
-        base.quaternion.copy(first.quaternion);
-        placeCamera();
-        setSize();
-        // Build the shaders before showing anything, so the opening animation starts smooth.
-        await renderer.compileAsync(scene, camera);
-        if (disposed) return;
-        loaded = true;
-        intro = { start: performance.now() };
-        onStatus("ready");
-        onReady();
-        invalidate();
-      },
-      (event) => event.total && onProgress?.(Math.min(event.loaded / event.total, 1)),
-      (error) => {
-        if (disposed) return;
-        console.error("3D model failed to load:", error);
-        onStatus("failed");
-      },
-    );
+  // Shaders the opening does not need: the still views' and the X-ray's. A few at a time while the
+  // building draws itself, so nothing stutters later on.
+  let stillReady = false;
+  const warmUp = async () => {
+    const programs = [];
+    const pause = () => new Promise((resolve) => { window.setTimeout(resolve, 60); });
+    for (const mesh of seeThrough) {
+      if (disposed) return;
+      mesh.visible = true;
+      renderer.compile(mesh, camera, scene);
+      mesh.visible = now.xray > 0;
+    }
+    const kinds = new Map(); // one mesh for each different shader is enough
+    for (const { meshes } of Object.values(groups)) {
+      for (const mesh of meshes) kinds.set(`${mesh.isInstancedMesh} ${mesh.material.userData.below} ${Object.keys(mesh.material.defines)}`, mesh);
+    }
+    for (const mesh of kinds.values()) {
+      await pause();
+      if (disposed) return;
+      setStill(mesh.material, true);
+      renderer.compile(mesh, camera, scene);
+      programs.push(renderer.properties.get(mesh.material).currentProgram);
+      setStill(mesh.material, false);
+    }
+    while (!disposed && !programs.every((program) => program.isReady())) await pause();
+    stillReady = true;
   };
-  const idle = window.requestIdleCallback ? window.requestIdleCallback(load, { timeout: 1500 }) : window.setTimeout(load, 200);
+
+  // Before anything shows: draw the finished building twice, time the second, and start with as many
+  // pixels as this device can keep moving. The first drawing sends shapes and pictures to the graphics card.
+  const fitToDevice = () => {
+    const gl = renderer.getContext(), pixel = new Uint8Array(4);
+    const draw = () => {
+      renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, camera);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); // waits until it is really drawn
+    };
+    uniforms.uReveal.value = 1;
+    draw();
+    const start = performance.now();
+    draw();
+    const took = performance.now() - start;
+    uniforms.uReveal.value = 0;
+    if (took > FRAME_BUDGET) {
+      renderer.setPixelRatio(Math.max(renderer.getPixelRatio() * Math.sqrt(FRAME_BUDGET / took), 0.8));
+      setSize();
+    }
+    renderer.shadowMap.needsUpdate = true;
+    renderer.render(scene, camera);
+  };
+
+  const fail = (error) => {
+    if (disposed) return;
+    console.error("3D model failed to build:", error);
+    onStatus("failed");
+  };
+  const load = async () => {
+    onProgress?.(0.3);
+    const data = await model;
+    if (disposed) return;
+    onProgress?.(0.75);
+    build(data);
+    const first = poseOfOrbit(ORBIT_VIEWS.Intro);
+    base.position.copy(first.position);
+    base.quaternion.copy(first.quaternion);
+    placeCamera();
+    setSize();
+    life.update(0, 0);
+    await renderer.compileAsync(scene, camera);
+    if (disposed) return;
+    fitToDevice();
+    onProgress?.(1);
+    loaded = true;
+    performance.mark("model ready");
+    intro = { start: performance.now() };
+    onStatus("ready");
+    onReady(data.total);
+    invalidate();
+    await warmUp();
+  };
   setSize();
+  load().catch(fail);
 
   return {
-    // Glide to a named view. SketchUp scenes and orbit views both work.
+    // Glide to a named view.
     goToView(name, { duration = TWEEN_MS } = {}) {
-      const target = poseOf(name);
-      if (!target) {
-        if (import.meta.env.DEV && loaded) console.warn(`Unknown view "${name}"`);
-        return;
-      }
       follow = null;
       orbitLeft.yaw = orbitLeft.pitch = 0;
-      tween = ORBIT_VIEWS[name]
-        ? orbitTween(ORBIT_VIEWS[name], duration, performance.now())
-        : createTween({ position: base.position, quaternion: base.quaternion }, target, duration, performance.now());
+      tween = orbitTween(ORBIT_VIEWS[name], duration, performance.now());
       invalidate();
     },
     // Tween round the building to a stop; the first call swoops in while the building draws itself.
@@ -647,6 +873,8 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
       goal.turn = stop.turn;
       goal.time = stop.time;
       goal.explode = stop.explode;
+      goal.xray = stop.xray;
+      goal.slice = stop.slice;
       cutBy.scroll = stop.cut;
       if (moveCamera && loaded) {
         tween = null;
@@ -661,6 +889,48 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
     },
     setExplode(amount) {
       goal.explode = amount;
+      invalidate();
+    },
+    // 0 off, 1 the whole building: concrete turns to a ghost and the steel inside it shows.
+    setXray(amount) {
+      goal.xray = amount;
+      invalidate();
+    },
+    // Height (metres above ground) everything is cut off at; TOP leaves it whole.
+    setSlice(height) {
+      goal.slice = height;
+      invalidate();
+    },
+    setRain(on) {
+      goal.wet = on ? 1 : 0;
+      invalidate();
+    },
+    // Walk through the building, starting outside. Ends when `on` is false; the caller moves the camera on.
+    setTour(on) {
+      if (!on) {
+        tour = null;
+        goal.indoors = 0;
+        return;
+      }
+      follow = tween = null;
+      orbitLeft.yaw = orbitLeft.pitch = 0;
+      goal.turn = Math.round(goal.turn);
+      goal.indoors = 1;
+      tour = {
+        t: 0, goal: 0, playing: true, start: performance.now(), yaw: 0, pitch: 0, lookYaw: 0, lookPitch: 0,
+        from: { position: base.position.clone(), quaternion: base.quaternion.clone() },
+      };
+      setLens();
+      invalidate();
+    },
+    scrubTour: scrub,
+    playTour(on) {
+      if (!tour) return;
+      if (on && tour.goal >= 1) tour.t = tour.goal = 0;
+      tour.playing = on;
+    },
+    watchTour(watcher) {
+      tourWatch = watcher;
       invalidate();
     },
     setTime(hour) {
@@ -679,7 +949,7 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
       }
       invalidate();
     },
-    // items: [{ el, match }]; match picks the element (from the glb list) the label is pinned to.
+    // items: [{ el, match }]; match picks the element the label is pinned to.
     setLabels(items) {
       labels = items
         .map(({ el, match }) => ({ el, element: elements.findIndex(match) }))
@@ -689,6 +959,10 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
     setInteractive(on) {
       interactive = on;
       if (!on) drag = null;
+    },
+    setCovered(pixels) {
+      goal.covered = pixels;
+      invalidate();
     },
     setZoomable(on) {
       zoomable = on;
@@ -700,8 +974,6 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
     zoom,
     dispose() {
       disposed = true;
-      if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
-      window.clearTimeout(idle);
       cancelAnimationFrame(raf);
       resizeObserver.disconnect();
       host.removeEventListener("pointerdown", onPointerDown);
@@ -720,10 +992,10 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
         obj.customDepthMaterial?.dispose();
         for (const material of [obj.material].flat()) {
           if (!material) continue;
-          for (const key of ["map", "normalMap", "roughnessMap", "metalnessMap"]) material[key]?.dispose();
           material.dispose();
         }
       });
+      textures.forEach((texture) => texture.dispose());
       sun.shadow.dispose();
       picking.dispose();
       pickTarget.dispose();

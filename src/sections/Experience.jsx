@@ -19,7 +19,7 @@ export default function Experience() {
   }, []);
 
   return (
-    <section className="section" id="career" data-stop="career" aria-labelledby="career-title">
+    <section className="section" id="career" aria-labelledby="career-title">
       <div className={`panel side-left ${styles.overview}`} data-reveal="left">
         <Heading id="career-title">A career built close to the work.</Heading>
         <ol className={styles.index}>

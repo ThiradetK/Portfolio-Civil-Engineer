@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { showcase } from "../data/showcase";
+import { TOP } from "../building/plan";
 import { STOPS } from "../scene/stops";
 
 const fresh = () => ({
@@ -7,6 +8,9 @@ const fresh = () => ({
   cutaway: false,
   explode: STOPS.showcase.explode,
   time: STOPS.showcase.time,
+  xray: STOPS.showcase.xray,
+  slice: TOP,
+  rain: false,
   layers: Object.fromEntries(showcase.layers.map((layer) => [layer.id, true])),
 });
 
@@ -20,15 +24,18 @@ export function useModelControls(stage) {
   const reset = useCallback(() => {
     setState(fresh());
     stage.current?.highlight(null);
+    stage.current?.setRain(false);
     showcase.layers.forEach((layer) => showLayer(layer, true));
   }, [stage, showLayer]);
 
   return {
     ...state,
     reset,
-    chooseView(view) {
-      set({ view });
-      stage.current?.goToView(view);
+    // Some views only make sense with the X-ray on: they bring it along.
+    chooseView({ name, xray }) {
+      set(xray === undefined ? { view: name } : { view: name, xray });
+      stage.current?.goToView(name);
+      if (xray !== undefined) stage.current?.setXray(xray);
     },
     toggleCutaway() {
       set({ cutaway: !state.cutaway });
@@ -41,6 +48,18 @@ export function useModelControls(stage) {
     setTime(time) {
       set({ time });
       stage.current?.setTime(time);
+    },
+    setXray(xray) {
+      set({ xray });
+      stage.current?.setXray(xray);
+    },
+    setSlice(slice) {
+      set({ slice });
+      stage.current?.setSlice(slice);
+    },
+    toggleRain() {
+      set({ rain: !state.rain });
+      stage.current?.setRain(!state.rain);
     },
     toggleLayer(layer) {
       const on = !state.layers[layer.id];

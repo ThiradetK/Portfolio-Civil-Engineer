@@ -8,6 +8,14 @@ test("every job and project has its own stop", () => {
   for (const { id } of [...experience.items, ...projects.items]) assert.ok(STOPS[id], id);
 });
 
+test("a section with stops of its own inside has none itself, or the stage would jump back and forth", async () => {
+  const { readFile } = await import("node:fs/promises");
+  for (const name of ["Experience", "Projects"]) {
+    const source = await readFile(new URL(`../src/sections/${name}.jsx`, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /<section[^>]*data-stop/, name);
+  }
+});
+
 test("down the page the building only turns one way and the clock only runs forward", () => {
   const order = Object.values(STOPS);
   for (let i = 1; i < order.length; i++) {
@@ -16,7 +24,7 @@ test("down the page the building only turns one way and the clock only runs forw
   }
 });
 
-test("the building faces its own axes in the BIM section, so SketchUp views line up", () => {
+test("the building faces its own axes in the BIM section, so the named views line up", () => {
   assert.equal(STOPS.showcase.turn % 1, 0);
 });
 

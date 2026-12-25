@@ -86,6 +86,13 @@
   top: 0;
   left: 0;
 
+  // On a phone the one on the roof runs off the top of the screen.
+  @media (max-width: 767px) {
+    &:first-child {
+      display: none;
+    }
+  }
+
   // Dot on the element.
   &::before {
     content: "";

@@ -5,10 +5,6 @@ import { showcase } from "../data/showcase";
 import styles from "./BuildingViewer.module.scss";
 
 const POSTER_URL = "/models/poster.webp";
-// SketchUp tags that need plain words; the rest read well once their number is dropped.
-const KIND = { "04 VP": "Wall panel", "05 HP": "Wall panel", "07 SP": "Wall panel", Layer0: "Roofing", "17 Precast panel cover": "Panel cover" };
-const kindOf = (tag) => KIND[tag] ?? tag.replace(/^\d+ /, "");
-const sizeOf = ({ min, max }) => max.map((v, i) => (v - min[i]).toFixed(2)).join(" × ");
 const SUN_ARC = { from: 5, to: 19 }; // hours the little sun travels its arc
 
 // Fixed full-screen model behind the page, plus everything drawn over it (labels, sheet title, clock).
@@ -85,9 +81,10 @@ export default function BuildingViewer({ stageRef, onReady, sheet, keyboard = fa
         <div ref={tipRef} className={styles.tip} data-on={Boolean(picked) || undefined} aria-hidden="true">
           {picked && (
             <p>
-              <strong>{kindOf(picked.tag)}</strong>
-              {picked.name && !/^(Component|Group)$/.test(picked.name) && <span>{picked.name.replaceAll("*", "×")}</span>}
-              <span>{sizeOf(picked)} m</span>
+              <strong>{picked.kind}</strong>
+              <span>{picked.name}</span>
+              {picked.spec && <span>{picked.spec}</span>}
+              {picked.steel > 0 && <span>{picked.volume.toFixed(2)} m³ concrete, {Math.round(picked.steel)} kg steel</span>}
             </p>
           )}
         </div>

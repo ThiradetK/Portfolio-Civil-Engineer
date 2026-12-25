@@ -16,6 +16,13 @@
   font-weight: 500;
 }
 
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
 .hint {
   display: flex;
   align-items: center;

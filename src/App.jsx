@@ -1,7 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Lenis from "lenis";
 import "lenis/dist/lenis.css";
+import "./building/load"; // first: the model is built while the page renders
 import ModelControls from "./components/ModelControls";
+import TourBar from "./components/TourBar";
 import Icon from "./components/Icon";
 import { useModelControls } from "./components/useModelControls";
 import { SHEETS } from "./data/sheets";
@@ -20,9 +22,12 @@ import SiteHeader from "./sections/SiteHeader";
 import "./styles/global.scss";
 
 // three.js stays out of the first bundle so the text paints before the model code downloads.
-const BuildingViewer = lazy(() => import("./components/BuildingViewer"));
+// Should that download fail, the page goes on without the model.
+const viewer = import("./components/BuildingViewer").catch(() => ({ default: () => null }));
+const BuildingViewer = lazy(() => viewer);
 
 const ENTER_MS = 1400; // the camera settling into the BIM section
+const TOUR_EXIT_MS = 2000; // from inside the building back out to it
 
 const rectsOf = (selector, idOf) => [...document.querySelectorAll(selector)].map((el) => {
   const { top, bottom } = el.getBoundingClientRect();
@@ -32,19 +37,18 @@ const pageBottom = () => document.documentElement.scrollHeight - window.scrollY;
 const readActiveSection = () =>
   pickActiveSection(rectsOf(".site-main > section[id]", (el) => el.id), window.innerHeight, pageBottom());
 // What the stage shows at this scroll position: a blend of the two nearest stops.
-const readStop = () => {
-  const blend = scrollBlend(rectsOf("[data-stop]", (el) => el.dataset.stop), window.innerHeight, pageBottom());
-  return blend && blendStops(stopFor(blend.from), stopFor(blend.to), blend.t);
-};
+const readBlend = () => scrollBlend(rectsOf("[data-stop]", (el) => el.dataset.stop), window.innerHeight, pageBottom());
+const stopOf = (blend) => blend && blendStops(stopFor(blend.from), stopFor(blend.to), blend.t);
 
 export default function App() {
   const stage = useRef(null);
   const lenisRef = useRef(null);
   const activeRef = useRef(null);
-  const exploreButton = useRef(null);
   const closeButton = useRef(null);
   const [activeId, setActiveId] = useState(null);
-  const [exploring, setExploring] = useState(false);
+  const [stopId, setStopId] = useState("top"); // the nearest scroll stop
+  const [mode, setMode] = useState(null); // the model has the whole screen: "explore" or "tour"
+  const exploring = mode !== null;
   const controls = useModelControls(stage);
   const { reset } = controls;
   if (import.meta.env.DEV) window.__stage = stage;
@@ -61,7 +65,7 @@ export default function App() {
   const handleReady = useCallback(() => {
     stage.current.setInteractive(true); // drag to orbit anywhere; the next scroll glides the camera back
     if (readActiveSection() === "showcase") return enterShowcase();
-    const stop = readStop();
+    const stop = stopOf(readBlend());
     stage.current.followStop(stop, { camera: false });
     stage.current.flyTo(stop);
   }, [enterShowcase]);
@@ -82,7 +86,9 @@ export default function App() {
           reset();
         }
       }
-      if (id !== "showcase") stage.current?.followStop(readStop());
+      const blend = readBlend();
+      setStopId(blend.t > 0.5 ? blend.to : blend.from);
+      if (id !== "showcase") stage.current?.followStop(stopOf(blend));
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
@@ -150,26 +156,40 @@ export default function App() {
     return () => observer.disconnect();
   }, []);
 
-  // Full-screen model: the page steps aside, scrolling stops, wheel and pinch zoom.
+  // Full-screen model: the page steps aside and scrolling stops. Exploring, wheel and pinch zoom; on the
+  // tour the wheel walks.
   useEffect(() => {
-    if (!exploring) return undefined;
-    const opener = exploreButton.current;
+    if (!mode) return undefined;
+    const opener = document.activeElement;
     const view = stage.current;
     lenisRef.current?.stop();
     document.documentElement.dataset.exploring = "";
-    view?.setZoomable(true);
+    if (mode === "tour") {
+      reset();
+      view?.setInspecting(false);
+      view?.followStop({ ...STOPS.showcase, explode: 0 }, { camera: false });
+      view?.setTour(true);
+    } else view?.setZoomable(true);
     closeButton.current?.focus({ preventScroll: true });
-    const onKey = (event) => event.key === "Escape" && setExploring(false);
+    const bar = closeButton.current.parentElement;
+    const fit = new ResizeObserver(() => view?.setCovered(bar.offsetHeight));
+    fit.observe(bar);
+    const onKey = (event) => event.key === "Escape" && setMode(null);
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
+      fit.disconnect();
+      view?.setCovered(0);
       delete document.documentElement.dataset.exploring;
-      view?.setZoomable(false);
+      if (mode === "tour") {
+        view?.setTour(false);
+        enterShowcase(TOUR_EXIT_MS);
+      } else view?.setZoomable(false);
       lenisRef.current?.start();
       // The page is visible again from the next frame on.
       requestAnimationFrame(() => opener?.focus({ preventScroll: true }));
     };
-  }, [exploring]);
+  }, [mode, reset, enterShowcase]);
 
   const inShowcase = activeId === "showcase";
   return (
@@ -181,7 +201,7 @@ export default function App() {
         <Experience />
         <Projects />
         <Expertise />
-        <Showcase controls={controls} onExplore={() => setExploring(true)} exploreRef={exploreButton} />
+        <Showcase controls={controls} onExplore={() => setMode("explore")} onWalk={() => setMode("tour")} />
         <Lessons />
         <Contact />
       </main>
@@ -191,15 +211,15 @@ export default function App() {
         <BuildingViewer
           stageRef={stage}
           onReady={handleReady}
-          sheet={SHEETS[activeId ?? "top"]}
+          sheet={mode === "tour" ? null : SHEETS[stopId] ?? SHEETS[activeId] ?? SHEETS.top}
           keyboard={inShowcase}
-          labelled={inShowcase}
+          labelled={inShowcase && mode !== "tour"}
         />
       </Suspense>
       {exploring && (
-        <div className="explore-bar" role="region" aria-label="Model controls">
-          <ModelControls controls={controls} compact />
-          <button ref={closeButton} type="button" className="btn btn--primary" onClick={() => setExploring(false)}>
+        <div className="explore-bar" role="region" aria-label={mode === "tour" ? "Walk through the building" : "Model controls"}>
+          {mode === "tour" ? <TourBar stage={stage} /> : <ModelControls controls={controls} compact />}
+          <button ref={closeButton} type="button" className="btn btn--primary" onClick={() => setMode(null)}>
             <Icon name="close" size={18} />
             Back to the page
           </button>

@@ -9,10 +9,7 @@
     max-width: 100%;
 
     .views {
-      grid-column: 1 / -1;
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      scrollbar-width: none;
+      grid-column: 1 / -1; // wraps, so no view hides off the edge of a phone
     }
 
     .sliders {
@@ -31,7 +28,7 @@
       max-width: none;
 
       .views {
-        overflow: visible;
+        flex-wrap: nowrap;
       }
 
       .sliders {

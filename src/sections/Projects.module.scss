@@ -1,12 +1,8 @@
-// A project: what it was, then how it went. Phones get a look at the model in between.
+// A project: what it was, then how it went, read together.
 .project {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 26svh;
-
-  @media (min-width: 1024px) {
-    gap: var(--space-4);
-  }
+  gap: var(--space-4);
 }
 
 .meta {

@@ -61,11 +61,7 @@
 
 .jobs {
   display: grid;
-  gap: 46svh;
-
-  @media (min-width: 1024px) {
-    gap: 62svh;
-  }
+  gap: var(--card-gap);
 
   margin: 0;
   padding: 0;

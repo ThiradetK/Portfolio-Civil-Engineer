@@ -2,7 +2,7 @@
   // Phones: a look at the model before the text, as between the chapter cards.
   @media (max-width: 1023px) {
     &:global(.section) {
-      padding-top: 30svh;
+      padding-top: var(--card-gap);
     }
   }
 

@@ -1,12 +1,5 @@
-@media (min-width: 1024px) {
-  .overview {
-    position: sticky !important; // stays while the jobs pass by on the other side
-    top: calc(var(--header-height-compact) + var(--space-5));
-  }
-}
-
 .index {
-  margin: var(--space-5) 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 
@@ -68,7 +61,12 @@
 
 .jobs {
   display: grid;
-  gap: var(--space-5);
+  gap: 46svh;
+
+  @media (min-width: 1024px) {
+    gap: 62svh;
+  }
+
   margin: 0;
   padding: 0;
   list-style: none;
@@ -92,6 +90,11 @@
 
 .description {
   margin-top: var(--space-3);
+
+  @media (min-width: 1024px) {
+    margin-top: 0;
+    font-size: var(--text-lg);
+  }
 }
 
 .tags {

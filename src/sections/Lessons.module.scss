@@ -1,4 +1,11 @@
 .lessons {
+  // Phones: a look at the model before the text, as between the chapter cards.
+  @media (max-width: 1023px) {
+    &:global(.section) {
+      padding-top: 30svh;
+    }
+  }
+
   @media (min-width: 1024px) {
     min-height: 92svh;
     align-content: space-between;
@@ -6,10 +13,9 @@
 }
 
 .network {
-  // Phones: one list, top to bottom.
+  // Phones: one solid list, top to bottom, its steps joined by a line.
   ol {
     display: grid;
-    gap: var(--space-3);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -32,6 +38,46 @@
     &:hover {
       border-color: var(--color-accent);
     }
+
+    @media (max-width: 1023px) {
+      padding: var(--space-4) var(--space-5) var(--space-4) 52px;
+      border-block: 0;
+
+      &:first-child {
+        border-top: 1px solid var(--color-accent);
+      }
+
+      &:last-child {
+        border-bottom: 1px solid var(--color-border);
+      }
+
+      &:hover {
+        border-color: var(--color-border);
+      }
+
+      // The dot sits on the title's line; the link runs on to the next one.
+      &::before {
+        content: "";
+        position: absolute;
+        top: 24px;
+        left: 25px;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--color-accent);
+      }
+
+      &:not(:last-child)::after {
+        content: "";
+        position: absolute;
+        top: 33px;
+        bottom: -24px;
+        left: 29px;
+        z-index: 1;
+        width: 1px;
+        background: var(--color-accent);
+      }
+    }
   }
 
   :global(.reveal:not(.is-in)) & li,
@@ -42,12 +88,22 @@
 
   h3 {
     font-size: var(--text-lg);
+
+    @media (max-width: 1023px) {
+      font-size: var(--text-xl);
+      line-height: 1.15;
+    }
   }
 
   p {
     margin-top: var(--space-1);
     color: var(--color-muted-foreground);
     font-size: var(--text-sm);
+
+    @media (max-width: 1023px) {
+      color: var(--color-foreground);
+      font-size: var(--text-base);
+    }
   }
 
   // Desktop: activities in five stages with links between them. The links draw as each stage lands.
@@ -62,6 +118,8 @@
     }
 
     li {
+      grid-row: var(--row);
+      grid-column: var(--col);
       align-self: center;
       margin-block: var(--space-3);
     }

@@ -37,7 +37,7 @@ export default function Lessons() {
           {lessons.nodes.map((node) => {
             const [stage, row] = PLACE[node.id];
             return (
-              <li key={node.id} style={{ "--stage": stage, gridColumn: stage * 2 - 1, gridRow: row === "both" ? "1 / span 2" : row }}>
+              <li key={node.id} style={{ "--stage": stage, "--col": stage * 2 - 1, "--row": row === "both" ? "1 / span 2" : row }}>
                 <h3>{node.label}</h3>
                 <p>{node.description}</p>
               </li>

@@ -33,6 +33,7 @@ const THROW = 0.35; // seconds of release velocity the model keeps turning for (
 const LIFT = 0.035; // how high the building floats while turning, as a fraction of its radius
 const LOOK = { yaw: 0.07, pitch: 0.035 }; // how far the view leans towards the mouse (radians)
 const ZOOM = { near: 0.7, far: 3.8 }; // model radii
+const ASIDE = 0.2; // how far the model moves up for the text on phones, share of the screen
 const PANELS = 0.31; // share of the width each side panel of the BIM section takes, margin included
 const FLAG = 190; // px a label needs to its right; closer to the edge it opens to the left
 const FRAME_BUDGET = 11; // milliseconds for one drawing of the opening view; the heaviest views take half as long again
@@ -53,7 +54,7 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
   renderer.setPixelRatio(sharpness.ratio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = EXPOSURE.page;
-  renderer.setClearColor(0x000000, 0); // transparent: the sky and the name show behind the building
+  renderer.setClearColor(0x000000, 0); // transparent: the sky shows behind the building
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false; // redrawn only when the sun or the building's parts move
@@ -129,7 +130,7 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
   let lookingUp = false;
   let labels = []; // [{ el, element }] page labels pinned to building elements
   const orbitLeft = { yaw: 0, pitch: 0 }; // drag/keys/throw still to apply, eased out over frames
-  const now = { turn: 0, time: STOPS.top.time, explode: 0, xray: 0, slice: TOP, wet: 0, indoors: 0, covered: 0, yaw: 0, pitch: 0 };
+  const now = { turn: 0, time: STOPS.top.time, explode: 0, xray: 0, slice: TOP, wet: 0, indoors: 0, covered: 0, aside: 0, yaw: 0, pitch: 0 };
   const goal = { ...now };
   const cutBy = { scroll: 0, layers: {} }; // walls peeled off by the page; whole layers switched off
 
@@ -259,6 +260,10 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
         setLens();
         moving = true;
       }
+      if (settle("aside", dt, TAU.explode, 1e-3)) {
+        setLens();
+        moving = true;
+      }
       if (settle("xray", dt, TAU.xray, 1e-3)) {
         uniforms.uXray.value = now.xray;
         seeThrough.forEach((mesh) => { mesh.visible = now.xray > 0; });
@@ -327,13 +332,16 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
   // Controls over the bottom of the canvas: the view is composed for what they leave free, never for less
   // than a third of it.
   const freeHeight = () => Math.max(height() - now.covered, height() / 3);
+  // Where the picture starts: on phones the model stands above the text.
+  const wide = () => window.innerWidth >= DESKTOP_MIN; // as the media queries count: with the scrollbar
+  const lensTop = () => (wide() ? 0 : freeHeight() * ASIDE * now.aside);
   const setLens = () => {
     const w = width(), h = freeHeight();
     camera.aspect = w / h;
-    camera.setViewOffset(w, h, 0, 0, w, height());
+    camera.setViewOffset(w, h, 0, lensTop(), w, height());
     // Fit the building to its stage (centre 55% on desktop, full width on mobile); a narrow stage
     // widens the vertical FOV so the building still fits side to side.
-    const stageAspect = (w >= DESKTOP_MIN ? w * STAGE : w) / h;
+    const stageAspect = (wide() ? w * STAGE : w) / h;
     const halfTan = Math.tan(THREE.MathUtils.degToRad(BASE_FOV / 2)) * Math.max(1, FIT_ASPECT / stageAspect);
     const fit = Math.min(THREE.MathUtils.radToDeg(2 * Math.atan(halfTan)), 58);
     camera.fov = fit + (TOUR_FOV + (w < h ? 14 : 0) - fit) * now.indoors;
@@ -463,7 +471,7 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
     lookingUp = true;
     pickCamera.copy(camera);
     pickCamera.layers.set(1);
-    pickCamera.setViewOffset(width(), freeHeight(), x, y, 1, 1);
+    pickCamera.setViewOffset(width(), freeHeight(), x, y + lensTop(), 1, 1);
     picking.uniforms.uThrough.value = now.xray > 0 && x * renderer.getPixelRatio() > uniforms.uXrayX.value;
     const shadowUpdate = renderer.shadowMap.needsUpdate;
     renderer.shadowMap.needsUpdate = false;
@@ -888,6 +896,7 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
       goal.explode = stop.explode;
       goal.xray = stop.xray;
       goal.slice = stop.slice;
+      goal.aside = stop.aside;
       cutBy.scroll = stop.cut;
       if (moveCamera && loaded) {
         tween = null;

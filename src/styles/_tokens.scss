@@ -3,7 +3,7 @@
 :root {
   color-scheme: dark;
   --color-background: #0a0b0d; // graphite
-  --color-foreground: #c8ccd2;
+  --color-foreground: #e2e5e9;
   --color-heading: #f5f3ef; // warm white
   --color-primary: #9aa0a8;
   --color-on-primary: #0a0b0d;
@@ -13,14 +13,14 @@
   --color-on-accent: #0a0b0d;
   --color-card: #121418;
   --color-muted: #1b1e23;
-  --color-muted-foreground: #a4aab2; // ≥4.5:1 on the glass panel even with the white model behind it
+  --color-muted-foreground: #b7bdc5; // ≥4.5:1 on the glass panel even with the white model behind it
   --color-border: rgb(255 255 255 / 0.08);
   --color-rule: rgb(227 168 87 / 0.35); // gold hairline
   --color-model-bg: #0a0b0d;
   --color-sky-night: #141a26; // behind the building before sunrise and after sunset
   --color-sky-dusk: #6b3f1c;
   --color-sky-day: #333a44;
-  --color-panel: rgb(13 15 18 / 0.93); // no backdrop blur: it costs GPU time over the live 3D scene
+  --color-panel: rgb(13 15 18 / 0.96); // no backdrop blur: it costs GPU time over the live 3D scene
 
   --font-heading: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
   --font-body: "Barlow", system-ui, sans-serif;
@@ -52,7 +52,6 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   --z-sky: 0;
-  --z-name: 1; // the hero name stands between the sky and the building
   --z-canvas: 2;
   --z-content: 10;
   --z-header: 50;
@@ -60,8 +59,13 @@
 
   --header-height: 64px;
   --header-height-compact: 54px; // once the page is scrolled
-  // Content spans 90% of the screen; between its two sides the middle stays open for the model.
+  // Content spans 80% of the screen; small laptops need 90% where it has several columns.
   --page-margin: 5vw;
+
+  @media (min-width: 1280px) {
+    --page-margin: 10vw;
+  }
+
   --side: minmax(0, 29.5fr);
   --middle: minmax(0, 31fr);
   --measure: 68ch;

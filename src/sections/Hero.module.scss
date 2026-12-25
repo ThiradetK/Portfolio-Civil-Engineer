@@ -38,7 +38,12 @@
   }
 
   @media (max-width: 767px) {
-    font-size: min(27vw, 17svh);
+    font-size: min(24.5vw, 17svh);
+
+    // Two lines: the building would hide the second one, so on phones the name stands in front.
+    :global(.site-main) > .hero > & {
+      z-index: var(--z-content);
+    }
   }
 }
 

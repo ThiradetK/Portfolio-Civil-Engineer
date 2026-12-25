@@ -122,6 +122,7 @@ svg {
 // Sections follow each other closely, so the page never looks finished halfway.
 .section {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); // never wider than the screen
   gap: var(--space-4);
   align-items: start;
   padding: var(--space-6) var(--space-4);
@@ -141,6 +142,23 @@ svg {
 
   .side-right {
     grid-column: 3;
+  }
+}
+
+// A chapter is read one card at a time, in one column; the model stands beside it (stops.js: aside).
+// On phones the space between cards is a window onto the model.
+.section.chapter {
+  row-gap: 46svh;
+  padding-block: 46svh 12svh;
+
+  @media (min-width: 1024px) {
+    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+    padding-block: 18svh;
+
+    > * {
+      grid-column: 1;
+      max-width: 46rem;
+    }
   }
 }
 
@@ -182,7 +200,25 @@ svg {
   }
 }
 
+.site-main {
+  counter-reset: chapter;
+}
+
 .section-title {
+  counter-increment: chapter;
+
+  &::before {
+    content: "Chapter " counter(chapter, decimal-leading-zero);
+    display: block;
+    margin-bottom: var(--space-3);
+    color: var(--color-accent-text);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    line-height: 1.5;
+    letter-spacing: 0.08em;
+  }
+
   font-size: var(--text-2xl);
   font-weight: 700;
 }

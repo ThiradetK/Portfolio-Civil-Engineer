@@ -1,10 +1,3 @@
-@media (min-width: 1024px) {
-  .overview {
-    position: sticky !important; // stays while the jobs pass by on the other side
-    top: calc(var(--header-height-compact) + var(--space-5));
-  }
-}
-
 .index {
   margin: var(--space-5) 0 0;
   padding: 0;
@@ -68,7 +61,7 @@
 
 .jobs {
   display: grid;
-  gap: var(--space-5);
+  gap: 46svh;
   margin: 0;
   padding: 0;
   list-style: none;

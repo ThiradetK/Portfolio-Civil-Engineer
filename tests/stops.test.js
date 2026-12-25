@@ -35,6 +35,10 @@ test("blend meets both stops and mixes every channel in between", () => {
   assert.equal(blendStops(a, b, 0.5).time, (a.time + b.time) / 2);
 });
 
+test("the model makes room for the chapters that are read card by card, and stands in the middle elsewhere", () => {
+  for (const [id, { aside }] of Object.entries(STOPS)) assert.equal(aside, /^(career|exp|proj)/.test(id) ? 1 : 0, id);
+});
+
 test("unknown ids fall back to the first stop", () => {
   assert.equal(stopFor("nope"), STOPS.top);
 });

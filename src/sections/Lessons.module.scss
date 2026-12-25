@@ -62,6 +62,8 @@
     }
 
     li {
+      grid-row: var(--row);
+      grid-column: var(--col);
       align-self: center;
       margin-block: var(--space-3);
     }

@@ -5,7 +5,7 @@ import styles from "./Expertise.module.scss";
 
 export default function Expertise() {
   return (
-    <section className="section" id="expertise" data-stop="expertise" aria-labelledby="expertise-title">
+    <section className="section chapter" id="expertise" data-stop="expertise" aria-labelledby="expertise-title">
       <header className="panel side-left" data-reveal="left">
         <Heading id="expertise-title">Tools are useful. Judgment makes them work.</Heading>
       </header>

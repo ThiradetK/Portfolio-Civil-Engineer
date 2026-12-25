@@ -1,24 +1,8 @@
-// One project fills a screen: what it was on one side, how it went on the other, the model between.
+// A project is two cards: what it was, then how it went.
 .project {
   display: grid;
-  gap: 26svh; // phones: a clear window onto the model between the title and the story
-  align-items: start;
-
-  @media (min-width: 1024px) {
-    gap: 0;
-    grid-column: 1 / -1;
-    grid-template-columns: subgrid;
-    min-height: 74svh;
-
-    .how {
-      grid-column: 3;
-    }
-
-    .what {
-      position: sticky; // the title stays beside its story
-      top: calc(var(--header-height-compact) + var(--space-5));
-    }
-  }
+  grid-template-columns: minmax(0, 1fr);
+  gap: 26svh;
 }
 
 .meta {

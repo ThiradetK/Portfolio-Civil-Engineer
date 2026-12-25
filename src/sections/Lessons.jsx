@@ -1,21 +1,22 @@
 import Heading from "../components/Heading";
 import { lessons } from "../data/lessons";
+import { profile } from "../data/profile";
 import styles from "./Lessons.module.scss";
 
 // Drawn as an activity network, the way a construction schedule is: each lesson makes the next possible.
-// Column (stage) and row (of two; "both" = centred) follow `children` in the data.
+// Column (stage) and row (of two; "both" = as tall as the two) follow `children` in the data.
 const PLACE = {
   "site-start": [1, "both"],
   coordination: [2, 1],
   "technical-clarity": [2, 2],
   documentation: [3, 1],
   systems: [3, 2],
-  "project-controls": [4, "both"],
-  leadership: [5, "both"],
+  "project-controls": [4, 1],
+  leadership: [4, 2], // straight below: its link is drawn in the stylesheet
 };
 // Links between neighbouring stages in a 100 × 100 box; row centres sit at 25, 50 and 75.
 const ROW_Y = { 1: 25, 2: 75, both: 50 };
-const LINKS = [1, 2, 3, 4].map((stage) => ({
+const LINKS = [1, 2, 3].map((stage) => ({
   stage,
   paths: lessons.nodes
     .filter((node) => PLACE[node.id][0] === stage)
@@ -27,11 +28,19 @@ const LINKS = [1, 2, 3, 4].map((stage) => ({
 
 export default function Lessons() {
   return (
-    <section className={`section ${styles.lessons}`} id="lessons" data-stop="lessons" aria-labelledby="lessons-title">
-      <header className="panel side-left" data-reveal="left">
-        <Heading id="lessons-title">{`${lessons.title}.`}</Heading>
-        <p className="lead">{lessons.subtitle}</p>
-      </header>
+    <section className="section chapter" id="lessons" data-stop="lessons" aria-labelledby="lessons-title">
+      <div className="panel split" data-reveal="left">
+        <div>
+          <Heading id="lessons-title">{`${lessons.title}.`}</Heading>
+          <p className="lead">{lessons.subtitle}</p>
+        </div>
+        <div className={styles.goals}>
+          <h3 className="card-label">What I am working on</h3>
+          <p>{profile.bio.shortTermGoal}</p>
+          <h3 className="card-label">Where it leads</h3>
+          <p>{profile.bio.longTermVision}</p>
+        </div>
+      </div>
       <div className={styles.network} data-reveal="up">
         <ol>
           {lessons.nodes.map((node) => {

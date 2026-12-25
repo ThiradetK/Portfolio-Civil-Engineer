@@ -1,16 +1,21 @@
+import ChapterIndex from "../components/ChapterIndex";
 import Heading from "../components/Heading";
 import Icon from "../components/Icon";
 import { projects } from "../data/projects";
 import styles from "./Projects.module.scss";
 
 const STORY = [["Problem", "problem"], ["Approach", "solution"], ["Outcome", "result"]];
+const ROWS = projects.items.map(({ id, year, title, role }) => ({ id, when: year, title, note: role }));
 
 export default function Projects() {
   return (
     <section className="section chapter" id="projects" aria-labelledby="projects-title">
       <header className="panel split" data-stop="projects" data-reveal="left">
-        <Heading id="projects-title">Work that taught me how to deliver.</Heading>
-        <p className="lead">Different constraints, same job: understand the site, align people, get it built.</p>
+        <div>
+          <Heading id="projects-title">Work that taught me how to deliver.</Heading>
+          <p className="lead">Different constraints, same job: understand the site, align people, get it built.</p>
+        </div>
+        <ChapterIndex rows={ROWS} />
       </header>
 
       {projects.items.map((project) => (
@@ -21,8 +26,12 @@ export default function Projects() {
               <h3 id={`${project.id}-title`} className={styles.title}>{project.title}</h3>
               <p className={styles.meta}>{project.role}</p>
             </div>
-            <div className={styles.tags}>
-              {project.tech.map((tool) => <span className="tag" key={tool}>{tool}</span>)}
+            <div>
+              <h4 className="card-label">Objective</h4>
+              <p>{project.goal}</p>
+              <div className={styles.tags}>
+                {project.tech.map((tool) => <span className="tag" key={tool}>{tool}</span>)}
+              </div>
             </div>
           </div>
           <div className="panel" data-reveal="right">
@@ -36,9 +45,8 @@ export default function Projects() {
             </dl>
             <details>
               <summary>
-                Objective, constraints and lessons <Icon name="chevronDown" size={16} />
+                Project system, constraints and lessons <Icon name="chevronDown" size={16} />
               </summary>
-              <p><strong>Objective.</strong> {project.goal}</p>
               <p><strong>Project system.</strong> {project.architecture}</p>
               <h4>Constraints</h4>
               <ul>{project.challenges.map((text) => <li key={text}>{text}</li>)}</ul>

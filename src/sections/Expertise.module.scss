@@ -1,3 +1,21 @@
+// The four skill groups: two by two on wide screens, one after another on phones.
+.groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--card-gap) var(--space-4);
+
+  @media (min-width: 1024px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.traits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
 .groupTitle {
   font-size: var(--text-xl);
 }
@@ -9,14 +27,8 @@
 
 .skills {
   display: grid;
-  align-items: end;
   margin-top: var(--space-3);
   list-style: none;
-
-  @media (min-width: 1024px) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--space-7);
-  }
 
   li {
     position: relative;
@@ -101,11 +113,6 @@
   gap: var(--space-3);
   margin-top: var(--space-4);
   padding-left: var(--space-4);
-
-  @media (min-width: 1024px) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--space-7);
-  }
 
   li {
     transition: opacity 500ms var(--ease-out), transform 600ms var(--ease-out);

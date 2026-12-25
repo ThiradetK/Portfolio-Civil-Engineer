@@ -42,7 +42,7 @@ export default function Hero() {
 
   return (
     <section className={`section ${styles.hero}`} id="top" data-stop="top" aria-labelledby="hero-title">
-      {/* Stands behind the 3D canvas: the letters rise from behind the building. */}
+      {/* Stands in front of the 3D canvas. */}
       <h1 id="hero-title" className={styles.name}>
         <span className="sr-only">{profile.name}</span>
         <span aria-hidden="true">

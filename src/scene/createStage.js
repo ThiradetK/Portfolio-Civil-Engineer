@@ -54,7 +54,7 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
   renderer.setPixelRatio(sharpness.ratio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = EXPOSURE.page;
-  renderer.setClearColor(0x000000, 0); // transparent: the sky and the name show behind the building
+  renderer.setClearColor(0x000000, 0); // transparent: the sky shows behind the building
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false; // redrawn only when the sun or the building's parts move

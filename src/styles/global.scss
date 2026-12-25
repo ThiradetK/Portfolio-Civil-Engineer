@@ -107,7 +107,7 @@ svg {
   overflow-x: clip; // panels waiting at the side to slide in would widen the page
   pointer-events: none;
 
-  // Above the canvas one by one: a z-index on .site-main itself would trap the hero name up here too.
+  // Above the canvas.
   > section > *,
   .panel {
     position: relative;

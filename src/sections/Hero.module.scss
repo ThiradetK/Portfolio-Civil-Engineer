@@ -18,7 +18,7 @@
   }
 }
 
-// The name spans the page, behind the building (z-index between the sky and the canvas).
+// The name spans the page, in front of the building.
 .name {
   grid-column: 1 / -1;
   font-size: min(14vw, 38svh);
@@ -27,11 +27,7 @@
   letter-spacing: -0.015em;
   text-align: center;
   white-space: nowrap;
-
-  // Outranks .site-main > section > *, which lifts everything else above the canvas.
-  :global(.site-main) > .hero > & {
-    z-index: var(--z-name);
-  }
+  filter: drop-shadow(0 2px 20px rgb(8 10 13 / 0.75)); // keeps the letters clear of the pale roof
 
   > span[aria-hidden] {
     display: block;
@@ -44,11 +40,6 @@
 
   @media (max-width: 767px) {
     font-size: min(24.5vw, 17svh);
-
-    // Two lines: the building would hide the second one, so on phones the name stands in front.
-    :global(.site-main) > .hero > & {
-      z-index: var(--z-content);
-    }
   }
 }
 

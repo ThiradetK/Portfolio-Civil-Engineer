@@ -148,17 +148,42 @@ svg {
 // A chapter is read one card at a time, each 80% of the screen wide. The space between cards is a window
 // onto the model; on phones the model also moves up, above the card (stops.js: aside).
 .section.chapter {
+  // Larger type than the rest of the page: these cards are what there is to read.
+  --text-xs: 0.875rem;
+  --text-sm: 0.9375rem;
+  --text-xl: 1.625rem;
+
   row-gap: 46svh;
   padding-block: 46svh 12svh;
 
   @media (min-width: 1024px) {
+    --text-xs: 0.9375rem;
+    --text-sm: 1rem;
+    --text-base: 1.125rem;
+    --text-lg: 1.25rem;
+    --text-xl: 2rem;
+    --text-2xl: clamp(3rem, 1.6rem + 3vw, 4.75rem);
+
     grid-template-columns: minmax(0, 1fr);
     row-gap: 62svh;
     padding: 18svh 10vw;
+    font-size: var(--text-base);
 
     > * {
       grid-column: 1;
     }
+  }
+}
+
+// The model darkens around the card being read, and is clear again between cards.
+@media (min-width: 1024px) {
+  .chapter .panel {
+    box-shadow: 0 0 140px 60px rgb(8 10 13 / 0.75);
+  }
+
+  // Two cards read together: the lower one must not darken the upper one.
+  .chapter article .panel + .panel {
+    clip-path: inset(-2px -200px -200px);
   }
 }
 
@@ -187,8 +212,8 @@ svg {
   &::after {
     content: "";
     position: absolute;
-    width: 14px;
-    height: 14px;
+    width: 20px;
+    height: 20px;
     border: solid var(--color-accent);
     pointer-events: none;
   }
@@ -196,13 +221,13 @@ svg {
   &::before {
     top: -1px;
     left: -1px;
-    border-width: 1px 0 0 1px;
+    border-width: 2px 0 0 2px;
   }
 
   &::after {
     right: -1px;
     bottom: -1px;
-    border-width: 0 1px 1px 0;
+    border-width: 0 2px 2px 0;
   }
 
   :is(p, li, dd) {
@@ -290,7 +315,7 @@ svg {
   border: 1px solid var(--color-border);
   color: var(--color-foreground);
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 500;
 }
 

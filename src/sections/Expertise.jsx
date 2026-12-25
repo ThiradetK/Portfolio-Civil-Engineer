@@ -1,36 +1,38 @@
+import Heading from "../components/Heading";
 import { profile } from "../data/profile";
 import { skills } from "../data/skills";
 import styles from "./Expertise.module.scss";
 
 export default function Expertise() {
   return (
-    <section className="section section--grow" id="expertise" aria-labelledby="expertise-title">
-      <div className="card">
-        <p className="eyebrow">03 · Expertise</p>
-        <h2 id="expertise-title" className="section-title">Tools are useful. Judgment makes them work.</h2>
-        <div className={styles.groups}>
-          {skills.categories.map((category) => (
-            <section key={category.id} aria-labelledby={`${category.id}-title`}>
-              <h3 id={`${category.id}-title`} className={styles.groupTitle}>{category.title}</h3>
-              <p className={styles.groupNote}>{category.description}</p>
-              <ul className={styles.skills}>
-                {category.items.map((item) => (
-                  <li key={item.name} data-level={item.level}>
-                    <span className={styles.skill}>{item.name}</span>
-                    <span className={styles.level} data-level={item.level}>{item.level}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
-      </div>
-      <div className="card">
+    <section className="section" id="expertise" data-stop="expertise" aria-labelledby="expertise-title">
+      <header className="panel side-left" data-reveal="left">
+        <Heading id="expertise-title">Tools are useful. Judgment makes them work.</Heading>
+      </header>
+      <div className="panel side-right" data-reveal="right">
         <h3 className={styles.groupTitle}>Where I add value</h3>
-        <ol className={styles.strengths}>
+        <ul className={styles.strengths}>
           {profile.bio.strengths.map((strength) => <li key={strength}>{strength}</li>)}
-        </ol>
+        </ul>
       </div>
+      {skills.categories.map((category, index) => {
+        const side = index % 2 ? "right" : "left";
+        return (
+          <section key={category.id} className={`panel side-${side}`} data-reveal={side} aria-labelledby={`${category.id}-title`}>
+            <h3 id={`${category.id}-title`} className={styles.groupTitle}>{category.title}</h3>
+            <p className={styles.groupNote}>{category.description}</p>
+            <ul className={styles.skills}>
+              {category.items.map((item) => (
+                <li key={item.name} data-level={item.level}>
+                  <span className={styles.skill}>{item.name}</span>
+                  <span className={styles.level}>{item.level}</span>
+                  <span className={styles.note}>{item.note}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
     </section>
   );
 }

@@ -11,7 +11,7 @@ const LINKS = [
   ["#contact", "Contact"],
 ];
 
-export default function SiteHeader({ active }) {
+export default function SiteHeader({ active, inert }) {
   const [open, setOpen] = useState(false);
   const listRef = useRef(null);
 
@@ -41,7 +41,7 @@ export default function SiteHeader({ active }) {
   }, [open]);
 
   return (
-    <header className={styles.header}>
+    <header className={styles.header} inert={inert}>
       <a className={styles.brand} href="#top" aria-label={`${profile.name}, back to top`}>
         <span className={styles.mark} aria-hidden="true">TK</span>
         <span className={styles.name}>{profile.name}</span>

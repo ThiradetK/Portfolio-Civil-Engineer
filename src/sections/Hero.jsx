@@ -5,7 +5,7 @@ import { profile } from "../data/profile";
 import { projects } from "../data/projects";
 import styles from "./Hero.module.scss";
 
-// Counts 0 → value once the hero card has landed. Screen readers get the final value only.
+// Counts 0 → value once the hero has landed. Screen readers get the final value only.
 function CountUp({ value, delay = 700, duration = 1400 }) {
   const [, target, suffix] = String(value).match(/^(\d+)(.*)$/) ?? [null, 0, String(value)];
   const [shown, setShown] = useState(0);
@@ -38,44 +38,50 @@ export default function Hero() {
     [experience.items.length, "companies"],
     [projects.items.length, "featured projects"],
   ];
+  let letter = 0;
 
   return (
-    <section className="section" id="top" aria-labelledby="hero-title">
-      <div className={`card ${styles.card}`}>
-        <p className="eyebrow">Project Engineer · Project Control · {profile.location}</p>
-        <h1 id="hero-title" className={styles.title}>{profile.name}</h1>
-        <p className={styles.role} style={{ "--chars": role.length }}>{role}</p>
-        <p className="lead">{profile.tagline}</p>
-
-        <dl className={styles.stats}>
-          {stats.map(([value, label], index) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd><CountUp value={value} delay={700 + index * 150} /></dd>
-            </div>
+    <section className={`section ${styles.hero}`} id="top" data-stop="top" aria-labelledby="hero-title">
+      {/* Stands behind the 3D canvas: the letters rise from behind the building. */}
+      <h1 id="hero-title" className={styles.name}>
+        <span className="sr-only">{profile.name}</span>
+        <span aria-hidden="true">
+          {profile.name.split(" ").map((word) => (
+            <span key={word} className={styles.word}>
+              {[...word].map((char) => <span key={letter} style={{ "--l": letter++ }}>{char}</span>)}
+            </span>
           ))}
-        </dl>
+        </span>
+      </h1>
 
-        <ul className={styles.highlights}>
-          {profile.highlights.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-
+      <div className={styles.intro}>
+        <p className={styles.role}>{role}</p>
+        <p className={styles.tagline}>{profile.tagline}</p>
         <div className={styles.actions}>
           <a className="btn btn--primary" href={profile.resumeUrl} target="_blank" rel="noreferrer">
             <Icon name="download" size={18} />
             Download résumé
           </a>
           <a className="btn" href={`mailto:${profile.email}`}>
-            <Icon name="mail" size={18} />
+            <Icon name="email" size={18} />
             Email me
           </a>
         </div>
       </div>
-      <a className={styles.hint} href="#career">
-        <Icon name="chevronDown" size={16} /> Scroll — the model follows each section
-      </a>
+
+      <div className={styles.facts}>
+        <dl className={styles.stats}>
+          {stats.map(([value, label], index) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd><CountUp value={value} delay={900 + index * 150} /></dd>
+            </div>
+          ))}
+        </dl>
+        <ul className={styles.highlights}>
+          {profile.highlights.map((item) => <li key={item}>{item}</li>)}
+        </ul>
+      </div>
     </section>
   );
 }

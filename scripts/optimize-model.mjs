@@ -58,9 +58,14 @@ for (const node of root.listNodes()) {
   }
 }
 
+// Every SketchUp element kept in the model: { name, category, tag, min, max, host? }. Vertices carry the
+// index into this list (_ELEMENT), so the page can move, wipe and identify single elements after merging.
+const elements = [];
+const round = (v) => +v.toFixed(3);
+
 // 3. Match each top-level glTF node to its SketchUp entity, by name first, then by nearest centre.
 // glTF is Y-up metres; SketchUp is Z-up, so SketchUp (x, y, z) -> glTF (x, z, -y).
-const worldCenter = (top) => {
+const worldBox = (top) => {
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
   top.traverse((n) => {
     const mesh = n.getMesh();
@@ -74,7 +79,11 @@ const worldCenter = (top) => {
       }
     }
   });
-  return min[0] === Infinity ? null : min.map((v, i) => (v + max[i]) / 2);
+  return min[0] === Infinity ? null : { min: min.map(round), max: max.map(round) };
+};
+const worldCenter = (top) => {
+  const box = worldBox(top);
+  return box && box.min.map((v, i) => (v + box.max[i]) / 2);
 };
 const skpCenter = (item) => [item.center_m[0], item.center_m[2], -item.center_m[1]];
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -100,7 +109,23 @@ if (medianError > 0.05) throw new Error(`Tag matching median error ${medianError
 for (const top of tops) {
   const tag = tagOf.get(top) ?? "Layer0";
   if (DROP_TAGS.test(tag)) { top.traverse((n) => n.dispose()); dropped++; continue; }
-  top.traverse((n) => n.getMesh() && n.setExtras({ category: groupOfTag(tag), metalMesh: METAL_MESH.test(n.getName()) || METAL_MESH.test(top.getName()) }));
+  const category = groupOfTag(tag);
+  const element = elements.length;
+  elements.push({ name: tagOf.get(top)?.length ? top.getName().replace(/[_#]\d+$/, "").replace(/#\d+$/, "").trim() : "", category, tag, ...worldBox(top) });
+  top.traverse((n) => {
+    if (!n.getMesh()) return;
+    n.setExtras({ category, element, metalMesh: METAL_MESH.test(n.getName()) || METAL_MESH.test(top.getName()) });
+  });
+}
+// Windows, louvres and cover strips travel with the wall panel they sit in, so the page can peel a
+// panel off with everything on it.
+const walls = elements.map((e, id) => ({ ...e, id })).filter((e) => e.tag === "04 VP");
+const gap = (a, b) => Math.hypot(...[0, 1, 2].map((i) => Math.max(a.min[i] - b.max[i], b.min[i] - a.max[i], 0)));
+const mid = (e) => e.min.map((v, i) => (v + e.max[i]) / 2);
+for (const el of elements) {
+  if (el.category !== "facade" && el.tag !== "17 Precast panel cover") continue;
+  const near = walls.filter((w) => gap(w, el) < 0.3).sort((a, b) => dist(mid(a), mid(el)) - dist(mid(b), mid(el)))[0];
+  if (near) el.host = near.id;
 }
 // Metal-mesh flags must also catch nested nodes whose own name is the panel's.
 for (const node of root.listNodes()) {
@@ -151,6 +176,18 @@ for (const node of scene.listChildren()) {
   node.setMesh(doc.createMesh("Expanded metal panel").addPrimitive(prim)).setMatrix([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
   metalPanels++;
 }
+// Stamp the element index on every vertex. Instances share a mesh, so each node gets its own copy first.
+for (const node of scene.listChildren()) {
+  const mesh = node.getMesh();
+  if (!mesh) continue;
+  const own = mesh.clone();
+  for (const prim of mesh.listPrimitives()) {
+    const count = prim.getAttribute("POSITION").getCount();
+    const ids = doc.createAccessor().setType("SCALAR").setArray(new Float32Array(count).fill(node.getExtras().element ?? 0)).setBuffer(buffer);
+    own.removePrimitive(prim).addPrimitive(prim.clone().setAttribute("_ELEMENT", ids));
+  }
+  node.setMesh(own);
+}
 const groups = {};
 for (const node of scene.listChildren()) {
   if (!node.getMesh()) continue;
@@ -160,7 +197,28 @@ for (const node of scene.listChildren()) {
   groups[cat].addChild(node);
 }
 Object.values(groups).forEach((g) => scene.addChild(g));
-scene.setExtras({ views });
+scene.setExtras({ views, elements });
+
+// Bought-in components (air conditioners, blinds) carry most of the triangles and are seen from far
+// away: "Prune" also drops loose specks such as fins and screws, which plain simplification can't merge.
+const HEAVY = 8000;
+const simplifyHeavy = () => {
+  for (const mesh of root.listMeshes()) for (const prim of mesh.listPrimitives()) {
+    const index = prim.getIndices(), position = prim.getAttribute("POSITION");
+    if (!index || index.getCount() / 3 <= HEAVY) continue;
+    const xyz = new Float32Array(position.getCount() * 3);
+    for (let i = 0, v = []; i < position.getCount(); i++) xyz.set(position.getElement(i, v), i * 3);
+    let slim = new Uint32Array(index.getArray());
+    for (const error of [0.01, 0.03, 0.06]) {
+      if (slim.length / 3 > HEAVY * 2) [slim] = MeshoptSimplifier.simplify(slim, xyz, 3, HEAVY * 3, error, ["Prune"]);
+    }
+    if (slim.length) prim.setIndices(index.clone().setArray(slim));
+    else {
+      console.log("Dropped as specks:", prim.getMaterial()?.getName(), index.getCount() / 3, "triangles");
+      mesh.removePrimitive(prim);
+    }
+  }
+};
 
 // 6. Merge meshes that share a material inside each group, simplify lightly, compress.
 await doc.transform(
@@ -168,6 +226,7 @@ await doc.transform(
   join({ keepNamed: false }),
   weld(),
   simplify({ simplifier: MeshoptSimplifier, ratio: 0.75, error: 0.0005, lockBorder: true }),
+  simplifyHeavy,
   prune({ keepExtras: true }),
   textureCompress({ encoder: sharp, targetFormat: "webp", resize: [1024, 1024] }),
   meshopt({ encoder: MeshoptEncoder, level: "high" }),
@@ -181,6 +240,6 @@ const prims = root.listMeshes().flatMap((m) => m.listPrimitives());
 const tris = prims.reduce((sum, p) => sum + (p.getIndices()?.getCount() ?? p.getAttribute("POSITION").getCount()) / 3, 0);
 const sizeMB = fs.statSync(output).size / 1e6;
 const perGroup = Object.fromEntries(Object.entries(groups).map(([k, g]) => [k, g.listChildren().length]));
-console.log({ output, sizeMB: +sizeMB.toFixed(2), drawCalls: prims.length, triangles: Math.round(tris), droppedPlanNodes: dropped, metalPanels, tagMatchMaxErrorM: +maxError.toFixed(3), skpUnmatched: unmatched.size, views: Object.keys(views), meshesPerGroup: perGroup });
+console.log({ output, sizeMB: +sizeMB.toFixed(2), drawCalls: prims.length, triangles: Math.round(tris), droppedPlanNodes: dropped, metalPanels, tagMatchMaxErrorM: +maxError.toFixed(3), skpUnmatched: unmatched.size, elements: elements.length, views: Object.keys(views), meshesPerGroup: perGroup });
 if (Object.keys(views).length === 0) throw new Error("No SketchUp scene views found: camera stops would be missing");
 if (sizeMB > 8) throw new Error(`Model is ${sizeMB.toFixed(1)} MB; too heavy for mobile`);

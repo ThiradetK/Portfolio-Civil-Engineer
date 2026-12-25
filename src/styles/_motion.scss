@@ -9,129 +9,85 @@ $ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 }
 
-@keyframes card-in {
+@keyframes bar-in {
   from {
-    opacity: 0;
-    transform: translateY(28px) scale(0.98);
+    transform: translateY(100%);
   }
 }
 
-@keyframes bob {
-  50% {
-    transform: translateY(4px);
-  }
-}
-
-@keyframes nudge-down {
-  40% {
-    transform: translateY(3px);
-  }
-}
-
-// ---- Hero: plays on first paint, no JS needed, so the name and résumé button never wait ----
-#top h1 {
-  animation: title-wipe 1000ms var(--ease-out) 260ms both !important;
-}
-
-#top > .card {
-  animation: card-in 700ms var(--ease-out) both;
-
-  > * {
-    animation: rise-in 600ms var(--ease-out) both;
-  }
-
-  @for $i from 1 through 8 {
-    > :nth-child(#{$i}) {
-      animation-delay: #{120 + $i * 70}ms;
-    }
-  }
-}
-
-#top > .card + * {
-  animation: rise-in 600ms var(--ease-out) 900ms both;
-
-  svg {
-    animation: bob 1.6s ease-in-out 1.6s infinite;
-  }
-
-  // Hover: the chevron drops faster, pointing where the click will glide.
-  &:hover svg {
-    animation: nudge-down 600ms var(--ease-out) infinite;
-  }
-}
-
-// ---- Scroll reveal: App adds .reveal, then .is-in when the element enters the viewport ----
+// ---- Scroll reveal: App adds .reveal to [data-reveal] blocks, then .is-in when they arrive ----
+// The two sides slide in from their own edge of the screen, opening like doors onto the model.
 .reveal {
-  opacity: 0;
-  transform: translateY(32px) scale(0.98);
-  transition: opacity 700ms var(--ease-out), transform 800ms var(--ease-out);
+  --from: 0 48px;
 
-  &.card > * {
-    opacity: 0;
-    transform: translateY(14px);
-    transition: opacity 500ms var(--ease-out), transform 600ms var(--ease-out);
+  transition:
+    opacity 600ms var(--ease-out),
+    translate 1000ms var(--ease-out),
+    border-color 400ms var(--ease-out);
+
+  &::before,
+  &::after {
+    transition: width 500ms var(--ease-out) 500ms, height 500ms var(--ease-out) 500ms;
   }
 
-  @for $i from 1 through 8 {
-    &.card > :nth-child(#{$i}) {
-      transition-delay: #{100 + $i * 60}ms;
+  @media (min-width: 1024px) {
+    &[data-reveal="left"] {
+      --from: -72px 0;
+    }
+
+    &[data-reveal="right"] {
+      --from: 72px 0;
+    }
+  }
+
+  &:not(.is-in) {
+    opacity: 0;
+    translate: var(--from);
+
+    &::before,
+    &::after {
+      width: 0;
+      height: 0;
     }
   }
 }
 
-.reveal.is-in,
-.reveal.is-in.card > * {
+// The network has no box of its own to move: its activities arrive one by one instead.
+.reveal[data-reveal="up"]:not(.is-in) {
   opacity: 1;
-  transform: none;
+  translate: none;
 }
 
-// Titles wipe up from their baseline, like a drawing being revealed.
-.reveal.card > .section-title {
-  transition:
-    clip-path 900ms var(--ease-out) 140ms,
-    opacity 500ms var(--ease-out) 140ms,
-    transform 900ms var(--ease-out) 140ms;
-}
+// Heading words rise out of their own line, one after another.
+.word {
+  display: inline-block;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+  overflow: hidden;
+  vertical-align: top;
+  white-space: pre;
 
-.reveal:not(.is-in).card > .section-title {
-  clip-path: inset(0 0 100% 0);
-  transform: translateY(0.4em);
-}
-
-.reveal.is-in.card > .section-title {
-  clip-path: inset(0 0 0 0);
-}
-
-@keyframes title-wipe {
-  from {
-    clip-path: inset(0 0 100% 0);
-    transform: translateY(0.35em);
-    letter-spacing: 0.1em; // the name settles from wide to tight as it rises
+  > span {
+    display: inline-block;
+    transition: transform 900ms var(--ease-out) calc(150ms + var(--w) * 60ms);
   }
 
-  to {
-    clip-path: inset(0 0 0 0);
+  .reveal:not(.is-in) & > span {
+    transform: translateY(110%);
   }
 }
 
-// Eyebrow gets an accent rule that draws in with its card.
-.eyebrow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+@media (hover: hover) {
+  .panel:hover {
+    border-color: var(--color-rule);
 
-  &::before {
-    content: "";
-    width: 20px;
-    height: 2px;
-    background: var(--color-accent);
-    transform-origin: left;
-    transition: transform 600ms var(--ease-out) 300ms;
+    &::before,
+    &::after {
+      width: 32px;
+      height: 32px;
+      transition-delay: 0ms;
+    }
   }
-}
-
-.reveal:not(.is-in) .eyebrow::before {
-  transform: scaleX(0);
 }
 
 // ---- Scroll progress bar (scroll-driven animation where supported; hidden otherwise) ----
@@ -232,54 +188,6 @@ details[open] .tag {
   }
 }
 
-// ---- Cards: the top gold rule draws out from the centre and the corner ticks draw in as a card
-// arrives; on hover the ticks reach further and glow and the border warms. No lift: the panels are
-// wide, so a lift would fire constantly under the pointer while scrolling.
-.card {
-  // Includes the reveal's opacity/transform, which this rule would otherwise override.
-  transition: opacity 700ms var(--ease-out), transform 800ms var(--ease-out), border-color 400ms var(--ease-out),
-    box-shadow 400ms var(--ease-out), background-size 900ms var(--ease-out) 200ms;
-
-  &::before,
-  &::after {
-    transition: width 450ms var(--ease-out), height 450ms var(--ease-out), box-shadow 400ms var(--ease-out);
-  }
-
-  @media (hover: hover) {
-    &:hover {
-      border-color: var(--color-rule);
-      box-shadow: 0 28px 70px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(227 168 87 / 0.06);
-
-      &::before,
-      &::after {
-        width: 32px;
-        height: 32px;
-        box-shadow: 0 0 10px rgb(227 168 87 / 0.35);
-      }
-    }
-  }
-}
-
-.reveal:not(.is-in).card {
-  background-size: 0% 1px, auto;
-
-  &::before,
-  &::after {
-    width: 0;
-    height: 0;
-  }
-}
-
-.reveal.is-in.card::before,
-.reveal.is-in.card::after {
-  transition-delay: 450ms;
-}
-
-.reveal.is-in.card:hover::before,
-.reveal.is-in.card:hover::after {
-  transition-delay: 0ms;
-}
-
 // ---- Expandable details: the panel grows open (and shrinks shut), its contents rise in one by one ----
 details {
   interpolate-size: allow-keywords; // lets block-size animate to/from auto
@@ -360,14 +268,5 @@ details[open] > summary:hover svg {
 
   &:not(.btn--primary):hover svg {
     transform: translateX(-1px) rotate(-8deg) scale(1.1);
-  }
-}
-
-// Showcase chips lift on hover (press already sinks them).
-[role="radio"] {
-  @media (hover: hover) {
-    &:hover:not([aria-checked="true"], :active) {
-      transform: translateY(-2px);
-    }
   }
 }

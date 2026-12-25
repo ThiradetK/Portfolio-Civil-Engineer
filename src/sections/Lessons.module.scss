@@ -1,11 +1,5 @@
-.goals {
-  @media (max-width: 1023px) {
-    margin-top: var(--space-5);
-  }
-
-  p + h3 {
-    margin-top: var(--space-5);
-  }
+.goals p + h3 {
+  margin-top: var(--space-5);
 }
 
 .network {

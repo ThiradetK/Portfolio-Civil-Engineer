@@ -205,6 +205,13 @@ svg {
   }
 }
 
+// Small screens: the two halves stand one above the other.
+@media (max-width: 1023px) {
+  .panel.split > * + * {
+    margin-top: var(--space-5);
+  }
+}
+
 .panel {
   padding: var(--space-5);
   border: 1px solid var(--color-border);

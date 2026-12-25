@@ -3,27 +3,30 @@
 import * as THREE from "three";
 import { LAMPS, LEVELS, LIFT, ROAD, ROOF, WALL } from "../building/plan.js";
 import { DRUM, board, car, drone, drum, liftCar, mixer, person, props } from "../building/movers.js";
+import { STAGGER } from "./buildingMaterials.js";
+import { moveFor } from "./explode.js";
 
 const QUARTER = Math.PI / 2;
 const STEP = LEVELS[0]; // the ground floor is one step up from the paving
 // Routes on plan [x, z], walked to the end and back. floor: storey, or none for outside.
-const WALKS = [
-  { path: [[-18.9, 11.12], [18.9, 11.12]], pace: 1.35 },
-  { path: [[18.9, 10.12], [-18.9, 10.12]], pace: 1.2, at: 0.6 },
+// tests/life.test.js keeps them, and whoever stands about, clear of the building and of the walk inside.
+export const WALKS = [
+  { path: [[-18.9, 11.32], [18.9, 11.32]], pace: 1.35 },
+  { path: [[18.9, 10], [12.4, 10], [10.4, 10.16], [-9.2, 10.16], [-10, 10], [-18.9, 10]], pace: 1.2, at: 0.6 }, // between trees and bollards
   { path: [[18.9, 19.95], [-18.9, 19.95]], pace: 1.4, at: 0.3 },
-  { path: [[0, 10.1], [0, 5], [-1.6, 4.2], [-1.75, 0.3], [-3.4, -1.7]], pace: 1.15, at: 0.1 },
-  { path: [[9.75, -0.8], [9.75, 9.5], [-8.6, 9.5], [-8.6, 1.6]], pace: 1.1, vest: 0xf07a1c },
-  { path: [[-8.6, 1.6], [-8.6, 9.5], [9.75, 9.5]], pace: 1.2, at: 0.7, vest: 0xd8e23a },
+  { path: [[0.42, 10.1], [0.42, 5], [3.2, 3], [4.2, 2.6]], pace: 1.15, at: 0.1 }, // in at the door, up to the reception desk
+  { path: [[9.8, -0.8], [9.8, 7.4], [8.6, 9.2], [5.8, 9.2]], pace: 1.1, vest: 0xf07a1c },
+  { path: [[-8.5, 1.6], [-8.5, 9.2], [-5.8, 9.2]], pace: 1.2, at: 0.7, vest: 0xd8e23a },
   { path: [[-2.6, 5], [6.8, 5]], floor: 1, pace: 1 },
   { path: [[2.4, 5], [-2, 5]], floor: 2, pace: 0.9, vest: 0xf07a1c },
   { path: [[2.2, 5], [-2.2, 5]], floor: 4, pace: 1, at: 0.4 },
 ];
 // People standing about: [x, storey or null, z, facing, vest].
-const STANDING = [
+export const STANDING = [
   [4.2, null, 8.72, Math.PI, 0xd8e23a], // at the total station
   [-3.6, null, 8.85, Math.PI, 0xf07a1c], [-4.65, null, 8.2, QUARTER, 0xd8e23a], // over the drawings
-  [7.9, 3, 5, QUARTER * 0.7], [7.5, 3, 5.7, QUARTER * 1.2, 0xf07a1c], // in front of the schedule wall
-  [-2.6, 2, 3.2, -QUARTER], [2.6, 5, 5, -QUARTER],
+  [7.9, 3, 5, QUARTER * 0.7], [7.1, 3, 4.75, QUARTER * 1.1, 0xf07a1c], // in front of the schedule wall
+  [-5.2, 2, 4.8, Math.PI], [2.6, 5, 5, -QUARTER], // at the lab bench; by the boardroom
 ];
 const SHIRTS = [0xdfe3e6, 0x4c6d8f, 0x8c3f38, 0xc9b18a, 0x36454f, 0x6f8f72];
 const STRIDE = { length: 1.5, swing: 0.44 }; // metres per full cycle, radians
@@ -58,13 +61,21 @@ export function createLife({ meshOf, uniforms }) {
     };
   };
 
+  // Whatever belongs to a storey goes up with it when the building pulls apart: the shader reads this.
+  const moveOf = (count) => new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
+  const riseWith = (attribute, i, storey) => {
+    const { move, order } = moveFor({ layer: "interior", storey, out: [0, 0] });
+    attribute.setXYZW(i, ...move, order);
+  };
+
   // ---- People ----
   const crowd = [...WALKS, ...STANDING.map(([x, floor, z, facing, vest]) => ({ stand: [x, z, facing], floor, vest }))];
   const crews = [true, false].map((helmet) => {
     const people = crowd.filter((one) => Boolean(one.vest) === helmet);
-    const gait = new THREE.InstancedBufferAttribute(new Float32Array(people.length * 2), 2);
-    const group = herd(person({ helmet }), people.length, { walker: true, gait });
+    const gait = new THREE.InstancedBufferAttribute(new Float32Array(people.length * 2), 2), move = moveOf(people.length);
+    const group = herd(person({ helmet }), people.length, { walker: true, gait, move });
     people.forEach((one, i) => {
+      riseWith(move, i, one.floor ?? 0);
       group.paint(i, one.vest ?? SHIRTS[i % SHIRTS.length]);
       if (!one.path) return;
       one.legs = one.path.slice(1).map((b, k) => {
@@ -87,7 +98,7 @@ export function createLife({ meshOf, uniforms }) {
     let along = back ? one.long - walked : walked;
     let leg = one.legs[0];
     for (leg of one.legs) {
-      if (along <= leg.long) break;
+      if (along <= leg.long || leg === one.legs.at(-1)) break; // rounding can leave a hair more than the last leg is long
       along -= leg.long;
     }
     const k = Math.min(along / leg.long, 1), sign = back ? -1 : 1;
@@ -102,7 +113,7 @@ export function createLife({ meshOf, uniforms }) {
   cars.forEach((v, i) => carHerd.paint(i, v.paint));
   trucks.forEach((v, i) => truckHerd.paint(i, v.paint));
   const flyer = herd(drone(), 1);
-  const cabin = herd(liftCar(), 1, { layer: "services" });
+  const cabinMove = moveOf(1), cabin = herd(liftCar(), 1, { layer: "services", move: cabinMove });
   const still = [[props(), 4.2, 8.2], [board(), -3.6, 8.2]];
   still.forEach(([packed, x, z]) => {
     const item = herd(packed, 1);
@@ -123,6 +134,10 @@ export function createLife({ meshOf, uniforms }) {
     }
     return liftLegs[0].a;
   };
+  const storeyAt = (y) => { // 1.5: halfway between storeys 1 and 2, counted from 0
+    const s = LEVELS.findLastIndex((level) => level <= y);
+    return s + (y - LEVELS[s]) / (LEVELS[s + 1] - LEVELS[s]);
+  };
 
   // ---- Soft spots on the ground: shadow under whoever moves, light under the lamps ----
   const spotMaterial = (colour, light) => new THREE.ShaderMaterial({
@@ -131,12 +146,16 @@ export function createLife({ meshOf, uniforms }) {
     blending: light ? THREE.AdditiveBlending : THREE.NormalBlending,
     uniforms: { ...uniforms, uColour: { value: new THREE.Color(colour) } },
     vertexShader: `
+attribute vec4 aMove;
+uniform float uExplode;
 varying vec2 vSpot;
 varying vec3 vRest;
+${STAGGER}
 void main() {
   vSpot = position.xz * 2.0;
   vec4 rest = instanceMatrix * vec4(position, 1.0);
   vRest = rest.xyz;
+  rest.xyz += aMove.xyz * stagger(uExplode, aMove.w);
   gl_Position = projectionMatrix * modelViewMatrix * rest;
 }`,
     fragmentShader: `
@@ -152,8 +171,8 @@ void main() {
   #include <colorspace_fragment>
 }`,
   });
-  const patchOfGround = new THREE.PlaneGeometry(1, 1).rotateX(-QUARTER);
   const spots = (material, count) => {
+    const patchOfGround = new THREE.PlaneGeometry(1, 1).rotateX(-QUARTER).setAttribute("aMove", moveOf(count));
     const mesh = new THREE.InstancedMesh(patchOfGround, material, count);
     mesh.frustumCulled = false;
     root.add(mesh);
@@ -162,6 +181,7 @@ void main() {
   const sized = (x, y, z, w, d) => matrix.compose(spot.set(x, y, z), turn.identity(), new THREE.Vector3(w, 1, d));
   const people = crews.flatMap((crew) => crew.people);
   const shade = spots(spotMaterial(0x000000, false), people.length + TRAFFIC.length);
+  people.forEach((one, i) => riseWith(shade.geometry.attributes.aMove, i, one.floor ?? 0));
   const pools = [
     ...LAMPS.map(([x, z]) => [x, 0.03, z + (z > 0 ? 1.05 : 0.85), 8.5, 8.5]),
     [0, STEP + 0.02, 7.2, 5.5, 3.5], ...[-6.5, -3.9, 3.9, 6.5].map((x) => [x, 0.03, 7.2, 4.4, 4.4]),
@@ -249,7 +269,10 @@ void main() {
     const a = time * 0.16, reach = 14.5 + Math.sin(time * 0.11) * 2;
     flyer.set(0, place(1 + Math.cos(a) * reach, 17 + Math.sin(time * 0.23) * 7, 1 + Math.sin(a) * reach, -a, 0.14, Math.sin(time * 0.9) * 0.05));
     flyer.done();
-    cabin.set(0, place((LIFT.x0 + LIFT.x1 + 0) / 2, liftAt(time), (LIFT.z0 + LIFT.z1) / 2 + WALL * 0.1, 0));
+    const height = liftAt(time);
+    cabin.set(0, place((LIFT.x0 + LIFT.x1 + 0) / 2, height, (LIFT.z0 + LIFT.z1) / 2 + WALL * 0.1, 0));
+    riseWith(cabinMove, 0, storeyAt(height));
+    cabinMove.needsUpdate = true;
     cabin.done();
     rain.visible = uniforms.uWet.value > 0.001;
   };

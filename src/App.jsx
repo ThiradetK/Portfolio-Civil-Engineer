@@ -23,8 +23,13 @@ import "./styles/global.scss";
 
 // three.js stays out of the first bundle so the text paints before the model code downloads.
 // Should that download fail, the page goes on without the model.
-const viewer = import("./components/BuildingViewer").catch(() => ({ default: () => null }));
+const viewer = import("./components/BuildingViewer").catch(() => ({ default: NoViewer }));
 const BuildingViewer = lazy(() => viewer);
+
+function NoViewer({ onStatus }) {
+  useEffect(() => onStatus("failed"), [onStatus]);
+  return null;
+}
 
 const ENTER_MS = 1400; // the camera settling into the BIM section
 const TOUR_EXIT_MS = 2000; // from inside the building back out to it
@@ -48,10 +53,16 @@ export default function App() {
   const [activeId, setActiveId] = useState(null);
   const [stopId, setStopId] = useState("top"); // the nearest scroll stop
   const [mode, setMode] = useState(null); // the model has the whole screen: "explore" or "tour"
+  const [status, setStatus] = useState("loading"); // of the model: loading | ready | failed
   const exploring = mode !== null;
   const controls = useModelControls(stage);
   const { reset } = controls;
   if (import.meta.env.DEV) window.__stage = stage;
+
+  const handleStatus = useCallback((next) => {
+    setStatus(next);
+    if (next === "failed") setMode(null); // nothing left to look at full screen
+  }, []);
 
   // Scrolling drives the whole stage. In the BIM section it only arrives: from there on the camera,
   // the sun and the storeys are the visitor's.
@@ -74,6 +85,8 @@ export default function App() {
     let frame = 0;
     const update = () => {
       frame = 0;
+      // Turning a phone moves the page underneath, but a full-screen model stays the visitor's.
+      if ("exploring" in document.documentElement.dataset) return;
       document.documentElement.dataset.scrolled = window.scrollY > 8;
       const id = readActiveSection();
       const before = activeRef.current;
@@ -186,6 +199,11 @@ export default function App() {
         enterShowcase(TOUR_EXIT_MS);
       } else view?.setZoomable(false);
       lenisRef.current?.start();
+      // The page was laid out anew meanwhile (a phone turned): back to where the model was opened.
+      if (readActiveSection() !== "showcase") {
+        lenisRef.current?.resize();
+        lenisRef.current?.scrollTo("#showcase", { immediate: true });
+      }
       // The page is visible again from the next frame on.
       requestAnimationFrame(() => opener?.focus({ preventScroll: true }));
     };
@@ -201,7 +219,7 @@ export default function App() {
         <Experience />
         <Projects />
         <Expertise />
-        <Showcase controls={controls} onExplore={() => setMode("explore")} onWalk={() => setMode("tour")} />
+        <Showcase controls={controls} status={status} onExplore={() => setMode("explore")} onWalk={() => setMode("tour")} />
         <Lessons />
         <Contact />
       </main>
@@ -210,6 +228,8 @@ export default function App() {
       <Suspense fallback={null}>
         <BuildingViewer
           stageRef={stage}
+          status={status}
+          onStatus={handleStatus}
           onReady={handleReady}
           sheet={mode === "tour" ? null : SHEETS[stopId] ?? SHEETS[activeId] ?? SHEETS.top}
           keyboard={inShowcase}

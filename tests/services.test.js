@@ -107,3 +107,28 @@ test("every occupied square metre is within reach of a sprinkler", () => {
     }
   }
 });
+
+test("every toilet, urinal and basin drains, on every storey", () => {
+  const soil = runs.filter((run) => run.system === "soil");
+  const fittings = kit.elements.filter((e) => /^(Toilets?|Urinals|Basins?|Accessible toilet)$/.test(e.kind) && e.layer === "plumbing");
+  assert.equal(fittings.length, ROOF * 5 + 1);
+  const dry = [];
+  for (const { kind, name, storey, min, max } of fittings) {
+    const under = ([x, y, z]) => x > min[0] - 0.12 && x < max[0] + 0.12 && z > min[2] - 0.12 && z < max[2] + 0.12 && y < LEVELS[storey] + 0.4 && y > LEVELS[storey] - 0.4;
+    const heads = soil.filter(({ a, b }) => under(a) || under(b)).length;
+    const needed = { Toilets: FIXTURES.women.toilets, "Accessible toilet": 2 }[kind] ?? 1;
+    if (heads < needed) dry.push(`${kind} ${name}: ${heads} of ${needed}`);
+  }
+  assert.deepEqual(dry, []);
+});
+
+test("every soil pipe leads on to another one, down to the treatment tank", () => {
+  const soil = runs.filter((run) => run.system === "soil");
+  const touches = (p, run) => pointsOf(run).some((q) => Math.hypot(...q.map((v, i) => v - p[i])) < run.r + 0.05);
+  const tank = Math.min(...soil.flatMap(({ a, b }) => [a[1], b[1]]));
+  const loose = soil.filter((run) => {
+    const low = run.a[1] < run.b[1] ? run.a : run.b;
+    return low[1] > tank + 0.01 && !soil.some((other) => other !== run && touches(low, other));
+  });
+  assert.deepEqual(loose.map(({ a, b }) => `${show(a)} to ${show(b)}`), []);
+});

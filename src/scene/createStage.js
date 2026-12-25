@@ -13,6 +13,7 @@ import { middle, stagger } from "./explode.js";
 import { createLife } from "./life.js";
 import { ORBIT_VIEWS, blendOrbit, orbitParamsOf, orbitPose } from "./orbitViews.js";
 import { leafTexture, screensTexture, surfaceTexture } from "./pictures.js";
+import { createSharpness } from "./sharpness.js";
 import { STOPS, orbitOfStop } from "./stops.js";
 import { lightAt } from "./sun.js";
 
@@ -35,7 +36,6 @@ const ZOOM = { near: 0.7, far: 3.8 }; // model radii
 const PANELS = 0.31; // share of the width each side panel of the BIM section takes, margin included
 const FLAG = 190; // px a label needs to its right; closer to the edge it opens to the left
 const FRAME_BUDGET = 11; // milliseconds for one drawing of the opening view; the heaviest views take half as long again
-const SLOW_FRAME = 1 / 38; // seconds; steadily slower than this and the picture gives up some sharpness
 
 const TOUR_FOV = 62; // wider indoors
 const TOUR_ENTER_MS = 2200;
@@ -49,7 +49,8 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
   const height = () => Math.max(host.clientHeight, 1);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < DESKTOP_MIN ? 1.5 : 2));
+  const sharpness = createSharpness(Math.min(window.devicePixelRatio || 1, window.innerWidth < DESKTOP_MIN ? 1.5 : 2));
+  renderer.setPixelRatio(sharpness.ratio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = EXPOSURE.page;
   renderer.setClearColor(0x000000, 0); // transparent: the sky and the name show behind the building
@@ -103,10 +104,8 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
   let loaded = false;
   let raf = 0;
   let lastFrame = 0;
-  let slowFrames = 0;
   let shadowsDue = false;
   let evenFrame = false;
-  let weak = false; // this device cannot keep up: idle moments run at half the frame rate
   let skipped = false;
   let clockwork = 0; // seconds the site has been alive
   let life = null;
@@ -126,6 +125,7 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
   let tourWatch = null; // told every frame where the walk is
   let tour = null; // { t, goal, playing, start, from, yaw, pitch } while walking through the building
   let pick = null; // { x, y } pointer position still to look up
+  let pickRound = 0; // answers from before the last clearing are out of date
   let lookingUp = false;
   let labels = []; // [{ el, element }] page labels pinned to building elements
   const orbitLeft = { yaw: 0, pitch: 0 }; // drag/keys/throw still to apply, eased out over frames
@@ -293,21 +293,14 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
       shadowsDue = false;
     }
     // The site never stands still, but a weak device may take every other frame while nothing else moves.
-    skipped = weak && !moving && !pick && !skipped;
+    skipped = sharpness.weak && !moving && !pick && !skipped;
     if (!skipped) renderer.render(scene, camera);
     if (labels.length) placeLabels();
     if (pick && !lookingUp) lookUp();
     if (import.meta.env.DEV) window.__viewerFrames = (window.__viewerFrames ?? 0) + 1;
 
     // Weak graphics: trade sharpness for smoothness, one step at a time.
-    if (took > SLOW_FRAME && took < 0.4 && !intro) slowFrames++;
-    else if (slowFrames) slowFrames--;
-    if (slowFrames > 20 && renderer.getPixelRatio() <= 0.8) weak = true;
-    if (slowFrames > 20 && renderer.getPixelRatio() > 0.8) {
-      slowFrames = 0;
-      renderer.setPixelRatio(Math.max(renderer.getPixelRatio() * 0.8, 0.8));
-      setSize();
-    }
+    if (loaded && !intro && sharpness.frame(took, drawTime)) sharpen();
     // Continue straight to the next frame: invalidate() would reset dt to 0 and stall every ease.
     if ((moving || loaded) && !raf && !document.hidden) raf = requestAnimationFrame(frame);
   };
@@ -331,9 +324,11 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
     rim.position.set(-0.5, 0.55, -1).applyQuaternion(camera.quaternion).multiplyScalar(radius * 2).add(centre);
   };
 
+  // Controls over the bottom of the canvas: the view is composed for what they leave free, never for less
+  // than a third of it.
+  const freeHeight = () => Math.max(height() - now.covered, height() / 3);
   const setLens = () => {
-    // Controls over the bottom of the canvas: the view is composed for what they leave free.
-    const w = width(), h = height() - now.covered;
+    const w = width(), h = freeHeight();
     camera.aspect = w / h;
     camera.setViewOffset(w, h, 0, 0, w, height());
     // Fit the building to its stage (centre 55% on desktop, full width on mobile); a narrow stage
@@ -356,6 +351,24 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
       renderer.render(scene, camera);
       if (labels.length) placeLabels();
     }
+  };
+
+  const sharpen = () => {
+    renderer.setPixelRatio(sharpness.ratio);
+    setSize();
+  };
+  // Milliseconds one drawing takes, waiting until it is really there. The one before it clears the queue,
+  // and at the start sends shapes and pictures to the graphics card.
+  const drawTime = (withShadows = false) => {
+    const gl = renderer.getContext(), pixel = new Uint8Array(4);
+    let start = 0;
+    for (let i = 0; i < 2; i++) {
+      start = performance.now();
+      renderer.shadowMap.needsUpdate ||= withShadows;
+      renderer.render(scene, camera);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    }
+    return performance.now() - start;
   };
 
   // With nothing scanned, sliced or seen through, the simpler shaders do and what is underground stays out.
@@ -445,12 +458,12 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
 
   const pixel = new Uint8Array(4);
   const lookUp = () => {
-    const { x, y } = pick;
+    const { x, y } = pick, round = pickRound;
     pick = null;
     lookingUp = true;
     pickCamera.copy(camera);
     pickCamera.layers.set(1);
-    pickCamera.setViewOffset(width(), height() - now.covered, x, y, 1, 1);
+    pickCamera.setViewOffset(width(), freeHeight(), x, y, 1, 1);
     picking.uniforms.uThrough.value = now.xray > 0 && x * renderer.getPixelRatio() > uniforms.uXrayX.value;
     const shadowUpdate = renderer.shadowMap.needsUpdate;
     renderer.shadowMap.needsUpdate = false;
@@ -463,7 +476,7 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
     renderer.shadowMap.needsUpdate = shadowUpdate;
     renderer.readRenderTargetPixelsAsync(pickTarget, 0, 0, 1, 1, pixel).then(() => {
       lookingUp = false;
-      if (disposed || !inspecting) return;
+      if (disposed || !inspecting || round !== pickRound) return;
       const id = pixel[3] ? pixel[0] * 256 + pixel[1] - 1 : -1;
       showPick(id, x, y);
       if (pick) invalidate();
@@ -475,6 +488,11 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
       invalidate();
     }
     onPick?.(id < 0 ? null : { ...elements[id], id, x, y });
+  };
+  const clearPick = () => {
+    pick = null;
+    pickRound++;
+    showPick(-1);
   };
 
   // ---- Camera ----
@@ -542,7 +560,7 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
     }
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, type: event.pointerType, moves: [] };
     host.setPointerCapture(event.pointerId);
-    showPick(-1);
+    clearPick();
   };
   const onPointerMove = (event) => {
     if (!drag) {
@@ -593,10 +611,6 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
     }
     drag = null;
   };
-  const onPointerLeave = () => {
-    pick = null;
-    showPick(-1);
-  };
   const onWheel = (event) => {
     if (tour) {
       event.preventDefault();
@@ -608,7 +622,7 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
     zoom(Math.exp(event.deltaY * 0.0012));
   };
   const onKeyDown = (event) => {
-    if (!interactive) return;
+    if (!interactive || event.ctrlKey || event.metaKey || event.altKey) return; // the browser's own: page zoom, back
     if (tour) {
       const stride = { ArrowUp: 0.012, ArrowRight: 0.012, ArrowDown: -0.012, ArrowLeft: -0.012 }[event.key];
       if (!stride) return;
@@ -645,7 +659,7 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
   host.addEventListener("pointermove", onPointerMove);
   host.addEventListener("pointerup", endDrag);
   host.addEventListener("pointercancel", endDrag);
-  host.addEventListener("pointerleave", onPointerLeave);
+  host.addEventListener("pointerleave", clearPick);
   host.addEventListener("wheel", onWheel, { passive: false });
   host.addEventListener("keydown", onKeyDown);
   window.addEventListener("pointermove", onLook, { passive: true });
@@ -743,9 +757,10 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
 
     life = createLife({
       uniforms: groupOf("life").uniforms,
-      meshOf(part, { count, walker = false, gait, layer = "life" }) {
+      meshOf(part, { count, walker = false, gait, move, layer = "life" }) {
         const group = groupOf(layer), geometry = geometryOf(part);
         if (gait) geometry.setAttribute("aGait", gait);
+        if (move) geometry.setAttribute("aMove", move);
         const mesh = new THREE.InstancedMesh(geometry, buildingMaterial(group.uniforms, { kind: part.material, layer, walker, surfaces, pictures }), count);
         mesh.setColorAt(0, new THREE.Color(1, 1, 1)); // every instance can be painted
         mesh.frustumCulled = false;
@@ -779,8 +794,11 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
     for (const mesh of seeThrough) {
       if (disposed) return;
       mesh.visible = true;
-      renderer.compile(mesh, camera, scene);
-      mesh.visible = now.xray > 0;
+      try {
+        renderer.compile(mesh, camera, scene);
+      } finally {
+        mesh.visible = now.xray > 0;
+      }
     }
     const kinds = new Map(); // one mesh for each different shader is enough
     for (const { meshes } of Object.values(groups)) {
@@ -790,32 +808,26 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
       await pause();
       if (disposed) return;
       setStill(mesh.material, true);
-      renderer.compile(mesh, camera, scene);
-      programs.push(renderer.properties.get(mesh.material).currentProgram);
-      setStill(mesh.material, false);
+      try {
+        renderer.compile(mesh, camera, scene);
+        programs.push(renderer.properties.get(mesh.material).currentProgram);
+      } finally {
+        setStill(mesh.material, false);
+      }
     }
     while (!disposed && !programs.every((program) => program.isReady())) await pause();
     stillReady = true;
   };
 
-  // Before anything shows: draw the finished building twice, time the second, and start with as many
-  // pixels as this device can keep moving. The first drawing sends shapes and pictures to the graphics card.
+  // Before anything shows: draw the finished building, time it, and start with as many pixels as this
+  // device can keep moving.
   const fitToDevice = () => {
-    const gl = renderer.getContext(), pixel = new Uint8Array(4);
-    const draw = () => {
-      renderer.shadowMap.needsUpdate = true;
-      renderer.render(scene, camera);
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); // waits until it is really drawn
-    };
     uniforms.uReveal.value = 1;
-    draw();
-    const start = performance.now();
-    draw();
-    const took = performance.now() - start;
+    const took = drawTime(true);
     uniforms.uReveal.value = 0;
     if (took > FRAME_BUDGET) {
-      renderer.setPixelRatio(Math.max(renderer.getPixelRatio() * Math.sqrt(FRAME_BUDGET / took), 0.8));
-      setSize();
+      sharpness.ratio = Math.max(sharpness.ratio * Math.sqrt(FRAME_BUDGET / took), 0.8);
+      sharpen();
     }
     renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
@@ -848,7 +860,8 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
     onStatus("ready");
     onReady(data.total);
     invalidate();
-    await warmUp();
+    // The building is on screen by now: without these it only stutters a little more.
+    warmUp().catch((error) => console.error("3D shaders could not be prepared:", error));
   };
   setSize();
   load().catch(fail);
@@ -969,7 +982,7 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
     },
     setInspecting(on) {
       inspecting = on;
-      if (!on) showPick(-1);
+      if (!on) clearPick();
     },
     zoom,
     dispose() {
@@ -980,7 +993,7 @@ export function createStage(host, { onStatus, onReady, onProgress, onLight, onPi
       host.removeEventListener("pointermove", onPointerMove);
       host.removeEventListener("pointerup", endDrag);
       host.removeEventListener("pointercancel", endDrag);
-      host.removeEventListener("pointerleave", onPointerLeave);
+      host.removeEventListener("pointerleave", clearPick);
       host.removeEventListener("wheel", onWheel);
       host.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("pointermove", onLook);

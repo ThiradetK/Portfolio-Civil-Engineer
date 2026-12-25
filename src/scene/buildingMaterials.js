@@ -47,7 +47,7 @@ export const GHOSTS = ["ground", "slab", "frame", "core", "envelope"];
 const LEFT_OUT = ["facade", "interior", "site", "life"];
 export const hiddenByXray = (layer) => LEFT_OUT.includes(layer);
 
-const STAGGER = /* glsl */ `
+export const STAGGER = /* glsl */ `
 float stagger(float amount, float order) {
   return smoothstep(0.0, 1.0, amount * ${(1 + SPREAD).toFixed(2)} - order * ${SPREAD.toFixed(2)});
 }

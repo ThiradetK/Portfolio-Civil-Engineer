@@ -23,6 +23,25 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
+
+    // Low screens: everything in the bar's one row, which scrolls as a whole.
+    @media (max-height: 500px) {
+      display: flex;
+      flex: none;
+      max-width: none;
+
+      .views {
+        overflow: visible;
+      }
+
+      .sliders {
+        grid-template-columns: repeat(4, 150px);
+      }
+
+      .switches {
+        flex-wrap: nowrap;
+      }
+    }
   }
 }
 

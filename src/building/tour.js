@@ -9,9 +9,10 @@ const mid = { x: (ATRIUM.x0 + ATRIUM.x1) / 2, z: (ATRIUM.z0 + ATRIUM.z1) / 2 };
 
 export const TOUR = [
   { at: [7.5, 3.6, 19.5], look: [0, 8, 4], secs: 0, room: "Street", note: "A box culvert, a water main and cable ducts run under this road." },
-  { at: [1.2, 1.9, 11.8], look: [0, 4.4, 5], secs: 4, room: "Forecourt", note: "Raking columns carry the two storeys pushed out overhead." },
-  { at: [0.05, on(1), 8], look: [0, 2.2, 3], secs: 3 },
-  { at: [0.05, on(1), 5.4], look: [0.4, 1.7, 1], secs: 2.5, room: "Lobby", note: "The building again, at 1:25." },
+  { at: [-0.42, 2.7, 12.2], look: [0, 4.4, 5], secs: 4, room: "Forecourt", note: "Raking columns carry the two storeys pushed out overhead." },
+  { at: [-0.42, 2.6, 9.6], look: [0, 3, 3], secs: 2 }, // over the heads of whoever passes, then in on the left
+  { at: [-0.42, on(1), 7.6], look: [0, 2.2, 3], secs: 2 },
+  { at: [-0.42, on(1), 5.4], look: [0.4, 1.7, 1], secs: 2, room: "Lobby", note: "The building again, at 1:25." },
   { at: [-1.7, on(1), 3.9], look: [0.15, 1.35, 2.5], secs: 3 },
   { at: [-1.5, on(1), 0.6], look: [0.3, 1.6, -2.2], secs: 3 },
   { at: [0.2, on(1), -0.9], look: [0.1, 1.5, -3], secs: 2 },

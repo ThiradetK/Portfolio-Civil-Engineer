@@ -9,6 +9,7 @@ export const SOIL_FALL = 0.1; // DN100 soil pipes fall 1:10 (ministerial regulat
 const FLOOR_SOIL = -5.2; // line of the soil pipe under every washroom
 // Heights under the lowest beam: sprinklers just below it, then chilled water, then the cable tray.
 export const ZONES = { sprinkler: -0.06, outer: -0.16, chilled: -0.18, tray: -0.3 };
+const STACK_FOOT = -0.41; // where the stack turns into the drain
 const STACK = { x: 1.98, z: FLOOR_SOIL }, VENT = { x: 2.26, z: FLOOR_SOIL };
 const DOWN = { x: 1.95, z: -4.8 }, UP = { x: 2.22, z: -4.8 }; // cold water: tank to taps, pumps to tank
 const CHILLED = [{ x: 2, z: -4.42 }, { x: 2.24, z: -4.42 }];
@@ -42,13 +43,14 @@ export function buildServices(kit, runs) {
     part("plumbing", "Soil pipe", `DN100, storey ${s + 1}`, s, () => {
       const x0 = WASH.x0 + 0.02 + WASH.stall.w / 2, z = FLOOR_SOIL;
       const end = s ? STACK.x : TANK.x, high = s ? y - 0.28 : y - 0.48; // at ground level it runs straight to the drain
-      const low = (x) => high - (x - x0) * SOIL_FALL;
+      const pipeEnd = high - (end - x0) * SOIL_FALL;
+      // At ground level whatever is beyond the drain joins the stretch that falls back to it from the stack.
+      const low = (x) => (x > end ? pipeEnd + ((STACK_FOOT - pipeEnd) * (x - end)) / (STACK.x - end) : high - (x - x0) * SOIL_FALL);
       pipe("soil", S.soil, [[x0, high, z], [end, low(end), z]], 0.055, { fall: true });
       for (let i = 0; i < FIXTURES.women.toilets; i++) {
         const x = x0 + i * (WASH.stall.w + 0.03);
         pipe("soil", S.soil, [[x, low(x), z], [x, y + 0.1, z]], 0.055);
       }
-      if (s === 0) return;
       const men = WASH.split + 0.055 + WASH.stall.w / 2;
       pipe("soil", S.soil, [[men, low(men), z], [men, y + 0.1, z]], 0.055);
       pipe("soil", S.soil, [[2.3, y - 0.2, -2.8], [2.3, y - 0.22, -3.8], [1.68, y - 0.24, -4.2], [1.68, y - 0.26, -4.9], [STACK.x, y - 0.3, z]], 0.028, { fall: true }); // urinals
@@ -153,7 +155,7 @@ export function buildServices(kit, runs) {
     for (let s = 0; s < ROOF; s++) {
       const y0 = s ? LEVELS[s] : -0.05, y1 = LEVELS[s + 1], last = s === ROOF - 1;
       part("plumbing", "Soil stack and vent", `Shaft, storey ${s + 1}`, s, () => {
-        pipe("soil", S.soil, [[STACK.x, s ? y0 : -0.41, STACK.z], [STACK.x, last ? LEVELS[s] - 0.2 : y1, STACK.z]].filter(([, y], i, l) => i === 0 || y > l[0][1]), 0.055);
+        pipe("soil", S.soil, [[STACK.x, s ? y0 : STACK_FOOT, STACK.z], [STACK.x, last ? LEVELS[s] - 0.2 : y1, STACK.z]].filter(([, y], i, l) => i === 0 || y > l[0][1]), 0.055);
         pipe("vent", S.white, [[VENT.x, y0 + 0.4, VENT.z], [VENT.x, last ? roof + 1.2 : y1, VENT.z]], 0.04);
       }, { spec: "Vent opens above the roof" });
       part("plumbing", "Cold water risers", `Shaft, storey ${s + 1}`, s, () => {
@@ -187,12 +189,13 @@ export function buildServices(kit, runs) {
   function underground() {
     const inlet = LEVELS[0] - 0.48 - (TANK.x - (WASH.x0 + 0.02 + WASH.stall.w / 2)) * SOIL_FALL;
     part("plumbing", "Drain", "Washrooms to treatment tank", 0, () => {
-      pipe("soil", S.soil, [[STACK.x, -0.41, STACK.z], [TANK.x, inlet, STACK.z]], 0.055, { fall: true });
+      pipe("soil", S.soil, [[STACK.x, STACK_FOOT, STACK.z], [TANK.x, inlet, STACK.z]], 0.055, { fall: true });
       const end = inlet - 0.5;
       pipe("soil", S.soil, [[TANK.x, inlet, STACK.z], [TANK.x, end, TANK.z + 0.3], [TANK.x, -1.4, TANK.z + 0.3]], 0.055, { fall: true });
     }, { spec: "Falls 1:10", below: true });
     part("plumbing", "Drain", "Accessible toilet to treatment tank", 0, () => {
       pipe("soil", S.soil, [[6.3, 0.25, -5.2], [6.3, -0.5, -5.2], [2, -1.17, TANK.z + 0.3], [2, -1.4, TANK.z + 0.3]], 0.055, { fall: true });
+      pipe("soil", S.soil, [[5.35, -0.05, -3.72], [6.3, -0.4, -5.2]], 0.028, { fall: true }); // its basin
     }, { below: true });
     part("plumbing", "Wastewater treatment tank", "Below the back yard", 0, () => {
       const { x, y, z, r, length } = TANK, h = length / 2;

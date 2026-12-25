@@ -6,11 +6,13 @@ import {
 import { wallWithOpenings } from "./structure.js";
 import { S } from "./skins.js";
 
+// Ways through the glass front, jamb to jamb: the entrance, and the doors to the terrace.
+const ENTRANCE = [-1.25, 1.3], TERRACE = [3.93, 6.37];
 const inBox = (storey) => storey >= BOX.from && storey < BOX.to;
 
 export function buildEnvelope(kit) {
   // A glazed wall between two points on plan: posts, rails and panes.
-  const glazing = ({ axis, at, from, to, y0, y1, storey, out, name, module = 1.25, transom = 0.95, skip }) => {
+  const glazing = ({ axis, at, from, to, y0, y1, storey, out, name, module = 1.25, transom = 0.95 }) => {
     const n = Math.max(Math.round((to - from) / module), 1), step = (to - from) / n;
     const box = (skin, a, b, low, high, t) => (axis === "x"
       ? kit.box(skin, a, low, at - t / 2, b, high, at + t / 2)
@@ -18,7 +20,6 @@ export function buildEnvelope(kit) {
     for (let group = 0; group < n; group += 2) {
       const count = Math.min(2, n - group);
       const a = from + group * step, b = a + count * step;
-      if (skip?.(a, b)) continue;
       kit.part({ layer: "facade", kind: "Curtain wall unit", name: `${name}-${group / 2 + 1}`, storey, out }, () => {
         box(S.frame, a, b, y0, y0 + 0.07, 0.12);
         box(S.frame, a, b, y1 - 0.07, y1, 0.12);
@@ -65,10 +66,11 @@ export function buildEnvelope(kit) {
     const west = p.x0 + 0.09, east = p.x1 - 0.09, back = p.z0 + 0.09, front = p.z1 - 0.1;
     const head = y1 - BEAM.h;
     const upper = s === BOX.to; // the top storey opens on to the terrace
-    glazing({
-      axis: "x", at: front, from: p.x0 + 0.18, to: p.x1 - 0.1, y0, y1: head, storey: s, out: [0, 1], name: `F-${id}`,
-      transom: s === 0 ? 2.6 : 0.95, skip: s === 0 ? (a, b) => a < 1 && b > -1 : upper ? (a, b) => a < 5 && b > 4 : undefined,
-    });
+    const from = p.x0 + 0.18, to = p.x1 - 0.1, door = s === 0 ? ENTRANCE : upper ? TERRACE : null;
+    const stretches = door ? [["a", from, door[0]], ["b", door[1], to]] : [["", from, to]]; // the glass runs right up to the doors
+    for (const [side, x0, x1] of stretches) {
+      glazing({ axis: "x", at: front, from: x0, to: x1, y0, y1: head, storey: s, out: [0, 1], name: `F-${id}${side}`, transom: s === 0 ? 2.6 : 0.95 });
+    }
     const punched = (seed) => (i, a, b) => {
       const w = [1.1, 1.7, 0.8][(i + seed) % 3], mid = (a + b) / 2 + [(b - a) * 0.12, 0, -(b - a) * 0.12][(i * 2 + seed) % 3];
       return [mid - w / 2, mid + w / 2, s === 0 ? 0.9 : [0.3, 0.9, 0.3][(i + seed) % 3], s === 0 ? 3.2 : 2.7];
@@ -98,7 +100,7 @@ export function buildEnvelope(kit) {
     });
     if (upper) {
       kit.part({ layer: "facade", kind: "Terrace door", name: "Sliding doors", storey: s, out: [0, 1] }, () => {
-        const [x0, x1] = [3.93, 6.37];
+        const [x0, x1] = TERRACE;
         kit.box(S.frame, x0, y0 + 2.3, front - 0.07, x1, y0 + 2.4, front + 0.07);
         kit.box(S.frame, x0, head - 0.07, front - 0.06, x1, head, front + 0.06);
         kit.sheet(S.glass, [[x0, y0 + 2.4, front], [x1, y0 + 2.4, front], [x1, head, front], [x0, head, front]]);
@@ -151,7 +153,7 @@ export function buildEnvelope(kit) {
   const front = plateOf(0).z1 - 0.1;
   kit.part({ layer: "facade", kind: "Entrance", name: "Sliding doors", storey: 0, out: [0, 1] }, () => {
     const y0 = LEVELS[0], y1 = LEVELS[1] - BEAM.h;
-    const x0 = -1.25, x1 = 1.3;
+    const [x0, x1] = ENTRANCE;
     kit.box(S.frame, x0, y0 + 2.55, front - 0.08, x1, y0 + 2.75, front + 0.08);
     kit.sheet(S.glass, [[x0, y0 + 2.75, front], [x1, y0 + 2.75, front], [x1, y1, front], [x0, y1, front]]);
     for (const [a, b] of [[x0, x0 + 0.5], [x1 - 0.5, x1]]) {

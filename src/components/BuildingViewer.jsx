@@ -9,7 +9,8 @@ const SUN_ARC = { from: 5, to: 19 }; // hours the little sun travels its arc
 
 // Fixed full-screen model behind the page, plus everything drawn over it (labels, sheet title, clock).
 // stageRef receives the stage's controls (createStage.js); it stays null without WebGL.
-export default function BuildingViewer({ stageRef, onReady, sheet, keyboard = false, labelled = false }) {
+// status: loading | ready | failed, as last reported through onStatus.
+export default function BuildingViewer({ stageRef, status, onStatus, onReady, sheet, keyboard = false, labelled = false }) {
   const hostRef = useRef(null);
   const skyRef = useRef(null);
   const clockRef = useRef(null);
@@ -17,7 +18,6 @@ export default function BuildingViewer({ stageRef, onReady, sheet, keyboard = fa
   const tipRef = useRef(null);
   const labelRefs = useRef([]);
   const onReadyRef = useRef(onReady);
-  const [status, setStatus] = useState("loading"); // loading | ready | failed
   const [picked, setPicked] = useState(null);
 
   useEffect(() => {
@@ -27,7 +27,7 @@ export default function BuildingViewer({ stageRef, onReady, sheet, keyboard = fa
   useEffect(() => {
     try {
       stageRef.current = createStage(hostRef.current, {
-        onStatus: setStatus,
+        onStatus,
         onReady: () => {
           stageRef.current.setLabels(showcase.labels.map((label, i) => ({ el: labelRefs.current[i], match: label.match })));
           onReadyRef.current?.();
@@ -47,13 +47,13 @@ export default function BuildingViewer({ stageRef, onReady, sheet, keyboard = fa
       });
     } catch (error) {
       console.error("3D view unavailable (WebGL):", error);
-      setStatus("failed");
+      onStatus("failed");
     }
     return () => {
       stageRef.current?.dispose();
       stageRef.current = null;
     };
-  }, [stageRef]);
+  }, [stageRef, onStatus]);
 
   return (
     <>

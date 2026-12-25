@@ -218,6 +218,11 @@ svg {
   &:hover {
     border-color: var(--color-primary);
   }
+
+  &:disabled {
+    opacity: 0.5;
+    pointer-events: none;
+  }
 }
 
 .btn--primary {
@@ -307,4 +312,22 @@ html[data-exploring] {
   border-top: 1px solid var(--color-rule);
   background: var(--color-panel);
   animation: bar-in 500ms var(--ease-out) both;
+  max-height: 60dvh;
+  overflow: auto;
+
+  // Low screens (a phone on its side): one row that scrolls sideways, so the model keeps most of the height.
+  @media (max-height: 500px) {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    padding-block: var(--space-2) max(var(--space-2), env(safe-area-inset-bottom));
+
+    > .btn { // the way back stays in reach
+      position: sticky;
+      right: 0;
+      z-index: 1;
+      flex: none;
+      margin-left: auto;
+      box-shadow: 0 0 0 var(--space-4) var(--color-card); // hides what scrolls by behind it
+    }
+  }
 }

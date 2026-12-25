@@ -9,6 +9,11 @@
   @media (max-width: 1023px) {
     grid-template-columns: auto minmax(0, 1fr);
   }
+
+  @media (max-height: 500px) {
+    flex-basis: 0;
+    grid-template-columns: auto minmax(0, 30ch) minmax(120px, 1fr);
+  }
 }
 
 .tour .play {
@@ -43,7 +48,7 @@
 .track {
   position: relative;
 
-  @media (max-width: 1023px) {
+  @media (max-width: 1023px) and (min-height: 501px) {
     grid-column: 1 / -1;
   }
 
@@ -91,7 +96,7 @@
   color: var(--color-muted-foreground);
   font-size: var(--text-xs);
 
-  @media (max-width: 1023px) {
+  @media (max-width: 1023px), (max-height: 500px) {
     display: none;
   }
 }

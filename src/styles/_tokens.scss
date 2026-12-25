@@ -60,8 +60,13 @@
 
   --header-height: 64px;
   --header-height-compact: 54px; // once the page is scrolled
-  // Content spans 90% of the screen; between its two sides the middle stays open for the model.
+  // Content spans 80% of the screen; small laptops need 90% where it has several columns.
   --page-margin: 5vw;
+
+  @media (min-width: 1280px) {
+    --page-margin: 10vw;
+  }
+
   --side: minmax(0, 29.5fr);
   --middle: minmax(0, 31fr);
   --measure: 68ch;

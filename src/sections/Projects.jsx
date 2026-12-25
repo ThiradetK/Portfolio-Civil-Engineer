@@ -8,17 +8,19 @@ const STORY = [["Problem", "problem"], ["Approach", "solution"], ["Outcome", "re
 export default function Projects() {
   return (
     <section className="section chapter" id="projects" aria-labelledby="projects-title">
-      <header className="panel side-left" data-stop="projects" data-reveal="left">
+      <header className="panel split" data-stop="projects" data-reveal="left">
         <Heading id="projects-title">Work that taught me how to deliver.</Heading>
         <p className="lead">Different constraints, same job: understand the site, align people, get it built.</p>
       </header>
 
       {projects.items.map((project) => (
         <article className={styles.project} key={project.id} data-stop={project.id} aria-labelledby={`${project.id}-title`}>
-          <div className="panel" data-reveal="left">
-            <p className={styles.meta}>{project.year}</p>
-            <h3 id={`${project.id}-title`} className={styles.title}>{project.title}</h3>
-            <p className={styles.meta}>{project.role}</p>
+          <div className="panel split" data-reveal="left">
+            <div>
+              <p className={styles.meta}>{project.year}</p>
+              <h3 id={`${project.id}-title`} className={styles.title}>{project.title}</h3>
+              <p className={styles.meta}>{project.role}</p>
+            </div>
             <div className={styles.tags}>
               {project.tech.map((tool) => <span className="tag" key={tool}>{tool}</span>)}
             </div>

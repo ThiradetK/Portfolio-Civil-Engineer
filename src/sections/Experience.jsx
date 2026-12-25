@@ -20,7 +20,7 @@ export default function Experience() {
 
   return (
     <section className="section chapter" id="career" aria-labelledby="career-title">
-      <div className="panel side-left" data-stop="career" data-reveal="left">
+      <div className="panel split" data-stop="career" data-reveal="left">
         <Heading id="career-title">A career built close to the work.</Heading>
         <ol className={styles.index}>
           {experience.items.map((item) => (
@@ -34,27 +34,31 @@ export default function Experience() {
         </ol>
       </div>
 
-      <ol className={`side-right ${styles.jobs}`}>
+      <ol className={styles.jobs}>
         {experience.items.map((item, index) => (
-          <li key={item.id} id={item.id} data-stop={item.id} data-reveal="right" className="panel" ref={(el) => { jobs.current[index] = el; }}>
-            <p className={styles.period}>
-              <time>{item.period}</time>, {item.type.toLowerCase()}
-            </p>
-            <h3 className={styles.role}>{item.role}</h3>
-            <p className={styles.company}>{item.company}</p>
-            <p className={styles.description}>{item.description}</p>
-            <div className={styles.tags}>
-              {item.tech.map((tool) => <span className="tag" key={tool}>{tool}</span>)}
+          <li key={item.id} id={item.id} data-stop={item.id} data-reveal="right" className="panel split" ref={(el) => { jobs.current[index] = el; }}>
+            <div>
+              <p className={styles.period}>
+                <time>{item.period}</time>, {item.type.toLowerCase()}
+              </p>
+              <h3 className={styles.role}>{item.role}</h3>
+              <p className={styles.company}>{item.company}</p>
+              <div className={styles.tags}>
+                {item.tech.map((tool) => <span className="tag" key={tool}>{tool}</span>)}
+              </div>
             </div>
-            <details>
-              <summary>
-                Responsibilities and outcomes <Icon name="chevronDown" size={16} />
-              </summary>
-              <h4>Responsibilities</h4>
-              <ul>{item.responsibilities.map((text) => <li key={text}>{text}</li>)}</ul>
-              <h4>Achievements</h4>
-              <ul>{item.achievements.map((text) => <li key={text}>{text}</li>)}</ul>
-            </details>
+            <div>
+              <p className={styles.description}>{item.description}</p>
+              <details>
+                <summary>
+                  Responsibilities and outcomes <Icon name="chevronDown" size={16} />
+                </summary>
+                <h4>Responsibilities</h4>
+                <ul>{item.responsibilities.map((text) => <li key={text}>{text}</li>)}</ul>
+                <h4>Achievements</h4>
+                <ul>{item.achievements.map((text) => <li key={text}>{text}</li>)}</ul>
+              </details>
+            </div>
           </li>
         ))}
       </ol>

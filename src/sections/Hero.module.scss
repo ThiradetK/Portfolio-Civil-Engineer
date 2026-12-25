@@ -37,6 +37,11 @@
     display: block;
   }
 
+  // As wide as the content, whose margins grow here (_tokens.scss).
+  @media (min-width: 1280px) {
+    font-size: min(12.5vw, 38svh);
+  }
+
   @media (max-width: 767px) {
     font-size: min(24.5vw, 17svh);
 

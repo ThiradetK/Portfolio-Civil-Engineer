@@ -1,8 +1,12 @@
-// A project is two cards: what it was, then how it went.
+// A project: what it was, then how it went. Phones get a look at the model in between.
 .project {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 26svh;
+
+  @media (min-width: 1024px) {
+    gap: var(--space-4);
+  }
 }
 
 .meta {
@@ -20,6 +24,11 @@
   display: grid;
   gap: var(--space-4);
   margin: 0;
+
+  @media (min-width: 1024px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-6);
+  }
 
   dt {
     color: var(--color-accent-text);

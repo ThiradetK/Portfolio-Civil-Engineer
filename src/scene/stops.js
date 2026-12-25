@@ -12,7 +12,7 @@ import { TOP } from "../building/plan.js";
 //   cut        0..1 outer walls peeled off; explode 0..1 storeys pulled apart
 //   xray       0..1 how much of the building shows its reinforcement
 //   slice      height (metres) everything above is cut off at; TOP leaves the building whole
-//   aside      0..1 the model makes room for the text: to the right on wide screens, up on phones
+//   aside      0..1 on phones the model moves up, to stand above the text
 const stop = (own) => ({ aside: 0, aim: 0, rise: 0, side: 0, cut: 0, explode: 0, xray: 0, slice: TOP, ...own });
 export const STOPS = {
   top: stop({ face: 0.62, elevation: 0.1, distance: 2.7, aim: 0.02, turn: 0, time: 5.75 }), // low enough to read the name above it

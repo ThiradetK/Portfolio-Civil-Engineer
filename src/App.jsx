@@ -182,7 +182,11 @@ export default function App() {
       view?.setInspecting(false);
       view?.followStop({ ...STOPS.showcase, explode: 0 }, { camera: false });
       view?.setTour(true);
-    } else view?.setZoomable(true);
+    } else {
+      // On a tall screen the button is in reach before the section takes over the stage.
+      if (activeRef.current !== "showcase") enterShowcase(ENTER_MS);
+      view?.setZoomable(true);
+    }
     closeButton.current?.focus({ preventScroll: true });
     const bar = closeButton.current.parentElement;
     const fit = new ResizeObserver(() => view?.setCovered(bar.offsetHeight));

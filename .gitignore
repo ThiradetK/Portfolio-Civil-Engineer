@@ -23,6 +23,6 @@ dist-ssr
 *.sln
 *.sw?
 
-# Source 3D models (large); optimized output lives in public/models
+# Source 3D models of the earlier building (large); the site no longer uses them
 models-src
 .superpowers

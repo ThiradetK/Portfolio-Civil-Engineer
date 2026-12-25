@@ -25,9 +25,19 @@ test("positive elevation raises the camera and looks down", () => {
   assert.ok(forward.y < 0);
 });
 
-test("every section's view name exists in ORBIT_VIEWS or is a SketchUp scene", async () => {
-  const { SECTION_VIEWS } = await import("../src/scene/sectionViews.js");
-  for (const { view } of Object.values(SECTION_VIEWS)) assert.ok(view in ORBIT_VIEWS, `${view} has no orbit definition`);
+test("the Overview chip matches where the BIM section arrives", async () => {
+  const { STOPS } = await import("../src/scene/stops.js");
+  const { azimuth, elevation, distance, aim } = ORBIT_VIEWS.Overview;
+  const { showcase } = STOPS;
+  assert.deepEqual({ azimuth, elevation, distance, aim }, { azimuth: showcase.face, elevation: showcase.elevation, distance: showcase.distance, aim: showcase.aim });
+});
+
+test("aim looks above the centre, so the building sits lower on screen", () => {
+  const level = orbitPose(new Vector3(), 10, { azimuth: 0, elevation: 0.3, distance: 2 });
+  const aimed = orbitPose(new Vector3(), 10, { azimuth: 0, elevation: 0.3, distance: 2, aim: 0.3 });
+  const pitch = ({ quaternion }) => new Vector3(0, 0, -1).applyQuaternion(new Quaternion().fromArray(quaternion)).y;
+  assert.deepEqual(level.position, aimed.position);
+  assert.ok(pitch(aimed) > pitch(level));
 });
 
 test("blendOrbit interpolates elevation and distance linearly", async () => {

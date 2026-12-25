@@ -1,3 +1,12 @@
+.contact {
+  @media (min-width: 1024px) {
+    min-height: 100svh;
+    align-content: end;
+    align-items: end;
+    padding-bottom: var(--space-5);
+  }
+}
+
 // Availability dot: a slow gold pulse, like a site beacon.
 .live {
   display: inline-block;
@@ -22,71 +31,60 @@
 }
 
 .links {
-  display: grid;
-  gap: var(--space-2);
-  margin: var(--space-5) 0;
   list-style: none;
 
-  // Rows slide in one after another as the card arrives.
+  // Rows arrive one after another with their panel.
   li {
     transition: opacity 500ms var(--ease-out), transform 600ms var(--ease-out);
 
     @for $i from 1 through 6 {
       &:nth-child(#{$i}) {
-        transition-delay: #{300 + $i * 90}ms;
+        transition-delay: #{150 + $i * 90}ms;
       }
     }
 
     :global(.reveal:not(.is-in)) & {
       opacity: 0;
-      transform: translateX(-20px);
+      transform: translateY(16px);
     }
+  }
+
+  li + li {
+    border-top: 1px solid var(--color-border);
   }
 
   a {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
-    min-height: 56px;
-    padding: var(--space-2) var(--space-4);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
+    gap: var(--space-4);
+    min-height: 72px;
     color: var(--color-heading);
+    font-size: var(--text-lg);
     font-weight: 500;
     text-decoration: none;
-    transition: border-color var(--duration-base) var(--ease-out), background-color var(--duration-base) var(--ease-out),
-      transform var(--duration-base) var(--ease-out), box-shadow var(--duration-base) var(--ease-out);
+    transition: color var(--duration-base) var(--ease-out);
 
-    // Hover: the row slides right and a gold edge appears; press sinks it.
+    > svg {
+      flex: none;
+      transition: transform 350ms cubic-bezier(0.34, 1.56, 0.64, 1);
+
+      &:last-child {
+        margin-left: auto;
+        color: var(--color-muted-foreground);
+      }
+    }
+
     &:hover {
-      border-color: var(--color-rule);
-      background: var(--color-muted);
-      box-shadow: inset 3px 0 0 var(--color-accent);
-      transform: translateX(4px);
-    }
-
-    &:active {
-      transform: translateX(2px) scale(0.99);
-    }
-
-    > svg:first-child {
-      transition: transform var(--duration-base) cubic-bezier(0.34, 1.56, 0.64, 1), color var(--duration-base) var(--ease-out);
-    }
-
-    &:hover > svg:first-child {
       color: var(--color-accent-text);
-      transform: scale(1.15);
-    }
 
-    > svg:last-child {
-      margin-left: auto;
-      color: var(--color-muted-foreground);
-      transition: transform var(--duration-base) var(--ease-out), color var(--duration-base) var(--ease-out);
-    }
+      > svg:first-child {
+        transform: scale(1.15);
+      }
 
-    &:hover > svg:last-child {
-      color: var(--color-accent-text);
-      transform: translate(3px, -3px);
+      > svg:last-child {
+        color: inherit;
+        transform: translate(3px, -3px);
+      }
     }
   }
 
@@ -107,18 +105,22 @@
   display: flex;
   justify-content: space-between;
   gap: var(--space-4);
-  width: 100%;
-  max-width: var(--content-width);
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-card) 85%, transparent);
   color: var(--color-muted-foreground);
   font-size: var(--text-sm);
+  pointer-events: auto;
 
+  @media (min-width: 1024px) {
+    grid-column: 1 / -1;
+  }
+
+  span,
   a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
+  }
+
+  a {
     color: var(--color-foreground);
     text-decoration: none;
     background: linear-gradient(var(--color-accent), var(--color-accent)) left calc(50% + 0.75em) / 0 1px no-repeat;

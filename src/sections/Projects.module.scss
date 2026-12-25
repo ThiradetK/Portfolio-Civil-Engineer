@@ -1,78 +1,66 @@
+// One project fills a screen: what it was on one side, how it went on the other, the model between.
+.project {
+  display: grid;
+  gap: 26svh; // phones: a clear window onto the model between the title and the story
+  align-items: start;
+
+  @media (min-width: 1024px) {
+    gap: 0;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    min-height: 74svh;
+
+    .how {
+      grid-column: 3;
+    }
+
+    .what {
+      position: sticky; // the title stays beside its story
+      top: calc(var(--header-height-compact) + var(--space-5));
+    }
+  }
+}
+
 .meta {
   color: var(--color-muted-foreground);
   font-size: var(--text-sm);
 }
 
 .title {
-  margin-top: var(--space-1);
-  font-size: var(--text-xl);
-  // Underline draws in under the title while the card is hovered.
-  background: linear-gradient(var(--color-accent), var(--color-accent)) left bottom / 0 2px no-repeat;
-  transition: background-size 500ms var(--ease-out);
-  width: fit-content;
-
-  .project:hover & {
-    background-size: 100% 2px;
-  }
+  margin-block: var(--space-2);
+  font-size: clamp(1.5rem, 1.1rem + 1.1vw, 2.125rem);
+  line-height: 1.08;
 }
 
 .story {
   display: grid;
-  gap: var(--space-3);
-  margin: var(--space-4) 0 0;
+  gap: var(--space-4);
+  margin: 0;
 
   dt {
     color: var(--color-accent-text);
     font-family: var(--font-heading);
-    font-size: var(--text-xs);
+    font-size: var(--text-lg);
     font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
   }
 
   dd {
     margin: var(--space-1) 0 0;
   }
 
-  // Problem → Approach → Outcome arrive in order, each with a gold rule drawing down its edge.
+  // Problem, approach and outcome arrive in that order.
   > div {
-    position: relative;
-    padding-left: var(--space-4);
-    transition: opacity 500ms var(--ease-out), transform 600ms var(--ease-out);
+    transition: opacity 500ms var(--ease-out), transform 700ms var(--ease-out);
 
     @for $i from 1 through 3 {
       &:nth-child(#{$i}) {
-        transition-delay: #{350 + $i * 140}ms;
-      }
-    }
-
-    &::before {
-      content: "";
-      position: absolute;
-      inset: 2px auto 2px 0;
-      width: 2px;
-      background: var(--color-rule);
-      transform-origin: top;
-      transition: transform 700ms var(--ease-out), background-color var(--duration-base) var(--ease-out);
-    }
-
-    @for $i from 1 through 3 {
-      &:nth-child(#{$i})::before {
-        transition-delay: #{450 + $i * 140}ms, 0ms;
+        transition-delay: #{200 + $i * 140}ms;
       }
     }
 
     :global(.reveal:not(.is-in)) & {
       opacity: 0;
-      transform: translateX(-12px);
-    }
-
-    :global(.reveal:not(.is-in)) &::before {
-      transform: scaleY(0);
-    }
-
-    .project:hover &::before {
-      background: var(--color-accent);
+      transform: translateY(20px);
     }
   }
 }
@@ -82,22 +70,4 @@
   flex-wrap: wrap;
   gap: var(--space-2);
   margin-top: var(--space-4);
-}
-
-.details {
-  margin-top: var(--space-2);
-
-  p,
-  h4 {
-    margin-top: var(--space-3);
-  }
-
-  h4 {
-    font-size: var(--text-sm);
-  }
-
-  ul {
-    margin-top: var(--space-1);
-    padding-left: var(--space-5);
-  }
 }

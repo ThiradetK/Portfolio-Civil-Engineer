@@ -1,11 +1,13 @@
 # Thiradet Kawita — Civil Engineer Portfolio
 
-Single-page portfolio with a real BIM model (SketchUp, precast building) as a full-screen 3D background. The camera moves to a saved SketchUp view for each section.
+Single-page portfolio with a six-storey concept building as a full-screen 3D stage. The building is generated from code when the page opens: structure, reinforcement, walls, rooms, sanitary ware, building services and the street in front of it. Scrolling moves the camera, the sun, the X-ray and the cut through one day on site.
+
+The building is a concept made for this website. It is not a built project and not a checked or signed design.
 
 ## Stack
 
 - Vite + React 19
-- Three.js (GLTFLoader + Meshopt)
+- Three.js
 - SCSS modules
 - pnpm
 
@@ -20,15 +22,22 @@ pnpm dev
 
 ## Editing content
 
-All visible text lives in `src/data/` (`profile.js`, `experience.js`, `projects.js`, `skills.js`, `lessons.js`, `socials.js`). Components read from these files; do not hardcode copy.
+All visible text lives in `src/data/` (`profile.js`, `experience.js`, `projects.js`, `skills.js`, `lessons.js`, `socials.js`, `showcase.js`, `sheets.js`). Components read from these files; do not hardcode copy.
 
-## Updating the 3D model
+## The building
 
-Source files live in `models-src/` (git-ignored, too large for the repo).
+`src/building/` is plain JavaScript without three.js, so it runs in a web worker and in the tests. Lengths are metres.
 
-1. In SketchUp, export glTF (SimLab) to `models-src/building.glb`.
-2. If tags changed, refresh the tag map with SketchUp:
-   `SketchUp.exe -RubyStartup scripts/dump-tags.rb "models-src/3D Model.skp"` → writes `models-src/tags.json`.
-3. Run `pnpm model`. It writes `public/models/building.glb` and stops with an error if the result is too heavy, the camera views are missing, or tag matching fails.
+| File | What is in it |
+| --- | --- |
+| `plan.js` | Grid, levels, member sizes, loads and reinforcement: change the design here |
+| `structure.js`, `rebar.js` | Concrete and every bar in it |
+| `envelope.js`, `interior.js`, `furnish.js` | Walls, glass, rooms, sanitary ware, furniture |
+| `services.js`, `site.js`, `movers.js` | Pipes, ducts and cables; street and garden; people and vehicles |
+| `tour.js` | The path and the notes of the walk inside |
 
-Saved SketchUp scenes (Exterior 1–4, Section A-A/B-B, Stair, …) become the camera views.
+`src/scene/` draws it: `createStage.js` (camera, light, X-ray, tour), `buildingMaterials.js` (shaders), `life.js` (whatever moves), `stops.js` (what each scroll position shows).
+
+The tests check the design as well as the code: bending, shear, punching, buckling, pile loads, minimum steel and cover, stairs and toilets against the Thai ministerial regulations, pipe falls and clashes, and that the walk never runs into a wall. They are a sanity check, not a structural calculation.
+
+`public/models/poster.webp` is the still picture shown when 3D is not available, and the link preview.

@@ -1,39 +1,50 @@
-// One stage: the model fills the screen behind the content, framed into the right 40% on desktop.
+// ---- Sky: three still pictures cross-faded by the time of day (opacity only, so it costs nothing) ----
+.sky {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-sky);
+  background: radial-gradient(ellipse 90% 75% at 50% 62%, var(--color-sky-night), var(--color-background) 78%);
+
+  span {
+    position: absolute;
+    inset: 0;
+  }
+
+  span[data-sky="dusk"] {
+    opacity: clamp(0, var(--dusk, 0), 1);
+    background: radial-gradient(ellipse 70% 42% at 50% 66%, var(--color-sky-dusk), transparent 72%);
+  }
+
+  span[data-sky="day"] {
+    opacity: var(--day, 0);
+    background: radial-gradient(ellipse 80% 80% at 50% 52%, var(--color-sky-day), transparent 76%);
+  }
+}
+
 .viewer {
   position: fixed;
   inset: 0;
   z-index: var(--z-canvas);
-  // Soft spotlight behind the building so it reads clearly against the dark page.
-  background:
-    radial-gradient(ellipse 45% 60% at var(--stage-x, 50%) 52%, var(--color-stage-glow) 0%, transparent 70%),
-    radial-gradient(ellipse 80% 90% at var(--stage-x, 50%) 50%, var(--color-stage) 0%, var(--color-background) 75%);
-  pointer-events: none;
-
 }
 
-.viewer[data-interactive] {
-  pointer-events: auto;
-}
-
-// Fallback only: shown when WebGL or the model fails (the loading state is the dark stage + HUD).
+// Fallback only: shown when WebGL or the model fails.
 .poster {
   position: absolute;
   inset: 0;
+  display: none;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.35;
-}
+  opacity: 0.5;
 
-.viewer:not([data-status="failed"]) .poster {
-  display: none;
+  .viewer[data-status="failed"] & {
+    display: block;
+  }
 }
 
 .canvas {
   position: absolute;
   inset: 0;
-  opacity: 0;
-  transition: opacity 600ms var(--ease-out);
   touch-action: pan-y;
   cursor: grab;
 
@@ -42,119 +53,260 @@
     width: 100%;
     height: 100%;
   }
-}
 
-.viewer[data-status="ready"] .canvas {
-  opacity: 1;
-}
-
-.viewer[data-status="failed"] .canvas {
-  display: none;
-}
-
-.canvas:active {
-  cursor: grabbing;
-}
-
-// ---- Drawing-sheet overlay: corner crop marks + title block ----
-.hud {
-  position: absolute;
-  inset: var(--space-4);
-  pointer-events: none;
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-muted-foreground);
-
-  top: calc(var(--header-height) + var(--space-4));
-
-  @media (min-width: 1024px) {
-    inset: calc(var(--header-height) + var(--space-4)) var(--space-5) var(--space-5);
+  &:active {
+    cursor: grabbing;
   }
 
-  // Mobile: content covers the screen, so only the title block stays (above the content, top right).
+  &:focus-visible {
+    outline-offset: -4px;
+  }
+
+  .viewer[data-status="failed"] & {
+    display: none;
+  }
+
+  // Full screen: nothing to scroll, so every finger belongs to the model.
+  :global(html[data-exploring]) & {
+    touch-action: none;
+  }
+}
+
+// ---- Labels pinned to building elements: a dot, a leader line and a flag ----
+.labels,
+.hud {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.label {
+  position: absolute;
+  top: 0;
+  left: 0;
+
+  // On a phone the one on the roof runs off the top of the screen.
+  @media (max-width: 767px) {
+    &:first-child {
+      display: none;
+    }
+  }
+
+  // Dot on the element.
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -4px auto auto -4px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-accent);
+    scale: 0;
+    transition: scale 400ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--i) * 120ms);
+  }
+
+  // Leader line.
+  &::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 1px;
+    height: 34px;
+    background: var(--color-accent);
+    transform-origin: bottom;
+    scale: 1 0;
+    transition: scale 400ms var(--ease-out) calc(120ms + var(--i) * 120ms);
+  }
+
+  p {
+    position: absolute;
+    bottom: 34px;
+    left: 0;
+    padding: var(--space-1) var(--space-2);
+    border-left: 1px solid var(--color-accent);
+    background: var(--color-panel);
+    font-size: var(--text-xs);
+    line-height: 1.3;
+    white-space: nowrap;
+    clip-path: inset(0 100% 0 0);
+    transition: clip-path 500ms var(--ease-out) calc(300ms + var(--i) * 120ms);
+  }
+
+  strong {
+    display: block;
+    color: var(--color-heading);
+    font-family: var(--font-heading);
+    font-size: var(--text-base);
+    font-weight: 600;
+  }
+
+  &[data-flip] p {
+    right: 0;
+    left: auto;
+    border-right: 1px solid var(--color-accent);
+    border-left: 0;
+    text-align: right;
+    clip-path: inset(0 0 0 100%);
+  }
+
+  .labels[data-on] &:not([data-out]) {
+    &::before,
+    &::after {
+      scale: 1;
+    }
+
+    p {
+      clip-path: inset(0);
+    }
+  }
+
+  // Phones only have room for them once the page is out of the way.
   @media (max-width: 1023px) {
-    .corner,
-    .tag,
-    .hint {
+    :global(html:not([data-exploring])) & {
       display: none;
     }
   }
 }
 
-.corner {
+// What the mouse is pointing at.
+.tip {
   position: absolute;
-  width: 18px;
-  height: 18px;
-  border-color: var(--color-rule);
-  border-style: solid;
-  border-width: 0;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
 
-  &[data-pos="tl"] { top: 0; left: 0; border-top-width: 1px; border-left-width: 1px; }
-  &[data-pos="tr"] { top: 0; right: 0; border-top-width: 1px; border-right-width: 1px; }
-  &[data-pos="bl"] { bottom: 0; left: 0; border-bottom-width: 1px; border-left-width: 1px; }
-  &[data-pos="br"] { bottom: 0; right: 0; border-bottom-width: 1px; border-right-width: 1px; }
-}
-
-.tag {
-  position: absolute;
-  top: var(--space-2);
-  left: var(--space-5);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-
-  &::before {
-    content: "";
-    width: 6px;
-    height: 6px;
+  p {
+    display: grid;
+    width: max-content;
+    margin: var(--space-4) 0 0 var(--space-4);
+    padding: var(--space-2) var(--space-3);
     background: var(--color-accent);
-  }
-}
-
-.viewer[data-status="loading"] .tag::before {
-  animation: blink 1s steps(2, start) infinite;
-}
-
-@keyframes blink {
-  to {
-    visibility: hidden;
-  }
-}
-
-.titleBlock {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  display: grid;
-  min-width: 220px;
-  border: 1px solid var(--color-rule);
-  background: color-mix(in srgb, var(--color-model-bg) 85%, transparent);
-
-  span {
-    padding: var(--space-1) var(--space-3);
-    border-bottom: 1px solid var(--color-rule);
+    color: var(--color-on-accent);
+    font-size: var(--text-xs);
+    line-height: 1.35;
+    animation: tip-in 200ms var(--ease-out);
   }
 
   strong {
-    padding: var(--space-2) var(--space-3);
-    color: var(--color-heading);
-    font-weight: 500;
-    // Remounted per sheet (keyed), so each section change slides the new title in.
-    animation: sheet-in 600ms var(--ease-out) both;
-  }
-
-  @media (max-width: 1023px) {
-    min-width: 0;
+    font-family: var(--font-heading);
+    font-size: var(--text-base);
   }
 }
 
-.hint {
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+// ---- Sheet title, bottom centre: which view this is, and the hour on site ----
+.titleBlock {
   position: absolute;
-  left: var(--space-5);
-  bottom: var(--space-2);
-  color: var(--color-accent-text);
+  bottom: var(--space-5);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-rule);
+  background: var(--color-panel);
+  color: var(--color-heading);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, 16px);
+  transition: opacity 800ms var(--ease-out) 1s, transform 800ms var(--ease-out) 1s;
+
+  &[data-on] {
+    opacity: 1;
+    transform: translateX(-50%);
+  }
+
+  > p:first-child {
+    animation: sheet-in 600ms var(--ease-out) both;
+  }
+
+  span {
+    margin-right: var(--space-2);
+    color: var(--color-accent-text);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+
+  :global(html[data-exploring]) & {
+    top: var(--space-4);
+    bottom: auto;
+  }
+
+  @media (max-width: 1023px) {
+    display: none;
+  }
+}
+
+.clock {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-muted-foreground);
+
+  time {
+    min-width: 5ch;
+    color: var(--color-heading);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+
+  // The sun, riding its arc.
+  i {
+    position: absolute;
+    top: 50%;
+    left: 18px;
+    width: 8px;
+    height: 8px;
+    margin-top: 4px;
+    border-radius: 50%;
+    background: var(--color-accent);
+    transform: rotate(calc((var(--sun, 0) - 0.5) * 170deg)) translateY(-17px);
+  }
+}
+
+.loading {
+  position: absolute;
+  bottom: var(--space-6);
+  left: 50%;
+  padding-bottom: var(--space-2);
+  color: var(--color-muted-foreground);
+  font-size: var(--text-sm);
+  transform: translateX(-50%);
+
+  &::after,
+  &::before {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    width: 160px;
+    height: 2px;
+    margin-left: -80px;
+    background: var(--color-muted);
+  }
+
+  &::after {
+    background: var(--color-accent);
+    transform: scaleX(var(--done, 0));
+    transform-origin: left;
+    transition: transform 300ms var(--ease-out);
+  }
+
+  // The first screen has its own text here on phones.
+  @media (max-width: 1023px) {
+    display: none;
+  }
 }
 
 @keyframes sheet-in {

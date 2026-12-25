@@ -1,42 +1,31 @@
-import { useEffect, useRef, useState } from "react";
+import ChapterIndex from "../components/ChapterIndex";
 import Heading from "../components/Heading";
 import Icon from "../components/Icon";
 import { experience } from "../data/experience";
+import { profile } from "../data/profile";
 import styles from "./Experience.module.scss";
 
+const { opening, transition, education } = profile.bio;
+const ROWS = [
+  ...experience.items.map((item) => ({ id: item.id, when: item.period, title: item.role, note: item.company })),
+  { when: education.period, title: education.degree, note: education.university },
+];
+
 export default function Experience() {
-  const jobs = useRef([]);
-  const [current, setCurrent] = useState(experience.items[0].id);
-
-  // The job crossing the middle of the screen lights up in the overview.
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => entries.forEach((entry) => entry.isIntersecting && setCurrent(entry.target.id)),
-      { rootMargin: "-45% 0px -45% 0px" },
-    );
-    jobs.current.forEach((job) => observer.observe(job));
-    return () => observer.disconnect();
-  }, []);
-
   return (
     <section className="section chapter" id="career" aria-labelledby="career-title">
       <div className="panel split" data-stop="career" data-reveal="left">
-        <Heading id="career-title">A career built close to the work.</Heading>
-        <ol className={styles.index}>
-          {experience.items.map((item) => (
-            <li key={item.id}>
-              <a href={`#${item.id}`} aria-current={current === item.id ? "true" : undefined}>
-                <time>{item.period}</time>
-                {item.company}
-              </a>
-            </li>
-          ))}
-        </ol>
+        <div>
+          <Heading id="career-title">A career built close to the work.</Heading>
+          <p className="lead">{opening}</p>
+          <p className={styles.bio}>{transition}</p>
+        </div>
+        <ChapterIndex rows={ROWS} />
       </div>
 
       <ol className={styles.jobs}>
-        {experience.items.map((item, index) => (
-          <li key={item.id} id={item.id} data-stop={item.id} data-reveal="right" className="panel split" ref={(el) => { jobs.current[index] = el; }}>
+        {experience.items.map((item) => (
+          <li key={item.id} id={item.id} data-stop={item.id} data-reveal="right" className="panel split">
             <div>
               <p className={styles.period}>
                 <time>{item.period}</time>, {item.type.toLowerCase()}
@@ -49,14 +38,13 @@ export default function Experience() {
             </div>
             <div>
               <p className={styles.description}>{item.description}</p>
+              <h4 className={`card-label ${styles.outcomes}`}>Achievements</h4>
+              <ul>{item.achievements.map((text) => <li key={text}>{text}</li>)}</ul>
               <details>
                 <summary>
-                  Responsibilities and outcomes <Icon name="chevronDown" size={16} />
+                  Responsibilities <Icon name="chevronDown" size={16} />
                 </summary>
-                <h4>Responsibilities</h4>
                 <ul>{item.responsibilities.map((text) => <li key={text}>{text}</li>)}</ul>
-                <h4>Achievements</h4>
-                <ul>{item.achievements.map((text) => <li key={text}>{text}</li>)}</ul>
               </details>
             </div>
           </li>

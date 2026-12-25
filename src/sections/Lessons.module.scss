@@ -12,6 +12,14 @@
   }
 }
 
+// Read last, but on wide screens it stands across from the title.
+.next {
+  @media (min-width: 1024px) {
+    grid-row: 1;
+    align-self: start;
+  }
+}
+
 .network {
   // Phones: one solid list, top to bottom, its steps joined by a line.
   ol {

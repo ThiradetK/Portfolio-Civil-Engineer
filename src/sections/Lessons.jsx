@@ -1,5 +1,6 @@
 import Heading from "../components/Heading";
 import { lessons } from "../data/lessons";
+import { profile } from "../data/profile";
 import styles from "./Lessons.module.scss";
 
 // Drawn as an activity network, the way a construction schedule is: each lesson makes the next possible.
@@ -49,6 +50,10 @@ export default function Lessons() {
             {paths.map((d) => <path key={d} d={d} pathLength="1" />)}
           </svg>
         ))}
+      </div>
+      <div className={`panel side-right ${styles.next}`} data-reveal="right">
+        <h3 className="card-label">Where it leads</h3>
+        <p>{profile.bio.longTermVision}</p>
       </div>
     </section>
   );

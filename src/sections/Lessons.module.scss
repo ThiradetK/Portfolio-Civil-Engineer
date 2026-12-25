@@ -1,22 +1,10 @@
-.lessons {
-  // Phones: a look at the model before the text, as between the chapter cards.
+.goals {
   @media (max-width: 1023px) {
-    &:global(.section) {
-      padding-top: var(--card-gap);
-    }
+    margin-top: var(--space-5);
   }
 
-  @media (min-width: 1024px) {
-    min-height: 92svh;
-    align-content: space-between;
-  }
-}
-
-// Read last, but on wide screens it stands across from the title.
-.next {
-  @media (min-width: 1024px) {
-    grid-row: 1;
-    align-self: start;
+  p + h3 {
+    margin-top: var(--space-5);
   }
 }
 
@@ -105,21 +93,21 @@
 
   p {
     margin-top: var(--space-1);
-    color: var(--color-muted-foreground);
     font-size: var(--text-sm);
 
     @media (max-width: 1023px) {
-      color: var(--color-foreground);
       font-size: var(--text-base);
     }
   }
 
-  // Desktop: activities in five stages with links between them. The links draw as each stage lands.
+  // Desktop: activities in four stages, one solid block, with links between them. The links draw as each stage lands.
   @media (min-width: 1024px) {
-    grid-column: 1 / -1;
+    --link: clamp(20px, 2.5vw, 48px);
+
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr) clamp(24px, 3vw, 56px)) minmax(0, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr) var(--link)) minmax(0, 1fr);
     grid-template-rows: repeat(2, 1fr);
+    row-gap: var(--link);
 
     ol {
       display: contents;
@@ -128,8 +116,31 @@
     li {
       grid-row: var(--row);
       grid-column: var(--col);
-      align-self: center;
-      margin-block: var(--space-3);
+      padding: var(--space-5);
+
+      // Where it all starts: as tall as two, so its type is larger too.
+      &:first-child {
+        align-content: center;
+
+        h3 {
+          font-size: var(--text-xl);
+        }
+
+        p {
+          margin-top: var(--space-3);
+          font-size: var(--text-lg);
+        }
+      }
+
+      &:last-child::before {
+        content: "";
+        position: absolute;
+        bottom: 100%;
+        left: 50%;
+        width: 2px;
+        height: var(--link);
+        background: var(--color-accent);
+      }
     }
 
     svg {
@@ -140,7 +151,7 @@
       overflow: visible;
       fill: none;
       stroke: var(--color-accent);
-      stroke-width: 1.5;
+      stroke-width: 2;
     }
 
     path {
